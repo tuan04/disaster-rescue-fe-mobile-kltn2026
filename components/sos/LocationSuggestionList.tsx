@@ -1,12 +1,14 @@
-import type { LocationIQSuggestion } from "@/types/sos";
+import type { GoongPrediction } from "@/types/sos";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 
+type SuggestionItem = GoongPrediction
+
 interface LocationSuggestionListProps {
-  suggestions: LocationIQSuggestion[];
-  onSelectSuggestion: (suggestion: LocationIQSuggestion) => void;
+  suggestions: SuggestionItem[];
+  onSelectSuggestion: (suggestion: any) => void;
 }
 
 export const LocationSuggestionList: React.FC<LocationSuggestionListProps> = React.memo(({
@@ -30,11 +32,17 @@ export const LocationSuggestionList: React.FC<LocationSuggestionListProps> = Rea
         contentContainerStyle={{ flexGrow: 1 }}
       >
         {suggestions.map((item, index) => {
-          const safeTitle =
-            item.display_place ||
-            item.address?.name ||
-            item.display_name?.split(",")[0] ||
+          const isGoong = "description" in item;
+          const safeTitle = isGoong
+            ? (item as GoongPrediction).structured_formatting?.main_text ||
+              (item as GoongPrediction).description.split(",")[0] ||
+              "Địa điểm"  
+            : (item as GoongPrediction).description.split(",")[0] ||
             "Địa điểm";
+
+          const safeSubtitle = isGoong
+            ? (item as GoongPrediction).description
+            : "";
 
           return (
             <Pressable
@@ -62,7 +70,7 @@ export const LocationSuggestionList: React.FC<LocationSuggestionListProps> = Rea
                   className="mt-0.5 text-[11px] leading-4 text-textMuted"
                   numberOfLines={2}
                 >
-                  {item.display_name}
+                  {safeSubtitle}  
                 </Text>
               </View>
             </Pressable>
