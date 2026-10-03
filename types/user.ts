@@ -23,12 +23,21 @@ export interface UserProfileResponse {
   volunteerProfile?: VolunteerProfileResponse | null;
 }
 
+export interface RescuerCccdFile {
+  uri: string;
+  name?: string;
+  type?: string;
+  size?: number;
+}
+
 export interface UpgradeRescuerRequest {
   id: string;
-  CCCD: string;
+  file?: RescuerCccdFile;
+  CCCD?: string;
 }
 
 export interface UpgradeRescuerFormValues {
   id: string;
-  CCCD: string;
+  CCCD?: string;
 }
+
