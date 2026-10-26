@@ -1,12 +1,11 @@
 import { useAppTheme, wp } from "@/constants/theme";
-
 import { Ionicons } from "@expo/vector-icons";
 import {
   Image,
   type ImageContentFit,
   type ImageSource,
 } from "expo-image";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   type DimensionValue,
   type StyleProp,
@@ -20,11 +19,11 @@ export interface AppImageProps {
   source?: string | ImageSource | number | null;
   variant?: AppImageVariant;
   fullWidth?: boolean;
-  width?: DimensionValue
+  width?: DimensionValue;
   height?: DimensionValue;
   aspectRatio?: number;
   borderRadius?: number;
-  contentFit?: ImageContentFit
+  contentFit?: ImageContentFit;
   fallbackIcon?: keyof typeof Ionicons.glyphMap;
   fallbackIconColor?: string;
   fallbackIconSize?: number;
@@ -43,10 +42,10 @@ export default function AppImage({
   width,
   height,
   aspectRatio,
-  borderRadius = 2,
+  borderRadius,
   contentFit = "cover",
-  fallbackIcon = "image-outline",
-  fallbackIconColor = "#dc2626",
+  fallbackIcon,
+  fallbackIconColor,
   fallbackIconSize,
   transition = 200,
   cachePolicy = "memory-disk",
@@ -55,8 +54,14 @@ export default function AppImage({
   onError,
   onLoad,
 }: AppImageProps) {
+  const theme = useAppTheme();
   const [hasError, setHasError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+
+  // Reset error state khi source thay đổi
+  useEffect(() => {
+    setHasError(false);
+  }, [source]);
 
   const imageSource = useMemo(() => {
     if (typeof source === "string") {
@@ -66,11 +71,18 @@ export default function AppImage({
     return source;
   }, [source]);
 
+  const isAvatar = variant === "avatar";
+
   const containerStyle = useMemo<ViewStyle>(() => {
     let resolvedWidth: DimensionValue | undefined = width;
     let resolvedHeight: DimensionValue | undefined = height;
     let resolvedAspectRatio: number | undefined = aspectRatio;
-    let resolvedRadius: number = borderRadius;
+    let resolvedRadius: number =
+      borderRadius !== undefined
+        ? borderRadius
+        : isAvatar
+          ? 9999
+          : 8;
 
     switch (variant) {
       case "thumbnail":
@@ -104,29 +116,53 @@ export default function AppImage({
         ? { aspectRatio: resolvedAspectRatio }
         : {}),
       borderRadius: resolvedRadius,
+      overflow: "hidden",
     };
-  }, [variant, fullWidth, width, height, aspectRatio, borderRadius]);
+  }, [variant, isAvatar, fullWidth, width, height, aspectRatio, borderRadius]);
 
   // Kích thước icon fallback phù hợp
   const iconSize = useMemo(() => {
     if (fallbackIconSize) return fallbackIconSize;
-    if (variant === "avatar") return 22;
+    if (isAvatar) {
+      if (typeof width === "number") return Math.round(width * 0.5);
+      return 22;
+    }
     if (variant === "thumbnail") return 32;
     return 36;
-  }, [fallbackIconSize, variant]);
+  }, [fallbackIconSize, isAvatar, variant, width]);
 
-  const theme = useAppTheme();
-  const resolvedFallbackIconColor = fallbackIconColor || theme.colors.primary;
+  // Icon fallback: Avatar fallback là "person" (hình user), các loại khác là "image-outline"
+  const resolvedFallbackIcon = useMemo<keyof typeof Ionicons.glyphMap>(() => {
+    if (fallbackIcon) return fallbackIcon;
+    if (isAvatar) return "person";
+    return "image-outline";
+  }, [fallbackIcon, isAvatar]);
+
+  // Màu sắc icon fallback
+  const resolvedFallbackIconColor = useMemo(() => {
+    if (fallbackIconColor) return fallbackIconColor;
+    if (isAvatar) return theme.colors.primary;
+    return theme.colors.textMuted || "#94a3b8";
+  }, [fallbackIconColor, isAvatar, theme.colors]);
+
   const shouldShowFallback = !imageSource || hasError;
 
   if (shouldShowFallback) {
     return (
       <View
-        style={[containerStyle, style]}
-        className={`items-center justify-center bg-primary/10 ${className}`}
+        style={[
+          containerStyle,
+          {
+            backgroundColor: isAvatar
+              ? `${theme.colors.primary}15`
+              : `${theme.colors.border}40`,
+          },
+          style,
+        ]}
+        className={`items-center justify-center ${className}`}
       >
         <Ionicons
-          name={fallbackIcon}
+          name={resolvedFallbackIcon}
           size={iconSize}
           color={resolvedFallbackIconColor}
         />
@@ -175,7 +211,7 @@ export default function AppImage({
           className="absolute inset-0 bg-text-muted/10 items-center justify-center"
         >
           <Ionicons
-            name="image-outline"
+            name={resolvedFallbackIcon}
             size={iconSize * 0.8}
             color={theme.colors.textMuted}
           />
