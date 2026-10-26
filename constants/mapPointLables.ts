@@ -25,6 +25,15 @@ export const emergencyLevelLabel: Record<EmergencyLevel, string> = {
   HIGH: "Cao",
 };
 
+export const emergencyLevelVariant: Record<
+  EmergencyLevel,
+  "success" | "warning" | "danger"
+> = {
+  LOW: "success",
+  MEDIUM: "warning",
+  HIGH: "danger",
+};
+
 export const hazardTypeLabel: Record<HazardType, string> = {
   FALLEN_TREE: "Cây đổ",
   LANDSLIDE: "Sạt lở",

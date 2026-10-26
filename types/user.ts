@@ -32,3 +32,20 @@ export interface UpgradeRescuerFormValues {
   id: string;
   CCCD: string;
 }
+
+export interface UserListResponse {
+  id: string;
+  phone: string;
+  fullName: string;
+  avatarUrl?: string | null;
+  role: string;
+  cccdNumber?: string | null;
+  currentRoleInTeam?: string | null;
+  teamId?: string | null;
+  teamName?: string | null;
+  verifiedStatus?: VerifiedStatus | null;
+  isValidated: boolean;
+  isDeleted: boolean;
+  createdAt?: string;
+}
+

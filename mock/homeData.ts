@@ -57,6 +57,7 @@ export const UTILITIES: UtilityItem[] = [
     icon: "people-outline",
     color: ColorTokens.light.warning,
     bgColor: "bg-warning/10",
+    route: "/(pages)/rescue-team",
   },
   {
     id: "rescue-mission",

@@ -1,4 +1,8 @@
-import EmergencyLevelBadge from "@/components/common/EmergencyLevelBadge";
+import Badge from "@/components/common/Badge";
+import {
+  emergencyLevelLabel,
+  emergencyLevelVariant,
+} from "@/constants/mapPointLables";
 import { useAppTheme } from "@/constants/theme";
 import { formatDistance } from "@/helpers/route";
 import type { MapPointDetailRes } from "@/types/map";
@@ -40,7 +44,11 @@ const PendingAssignmentCard = React.memo(
       >
         {/* 1. Mức độ khẩn cấp & Khoảng cách */}
         <View className="flex-row items-center justify-between">
-          <EmergencyLevelBadge level={emergencyLevel} />
+          <Badge
+            variant={emergencyLevelVariant[emergencyLevel] || "warning"}
+            label={emergencyLevelLabel[emergencyLevel] || emergencyLevel}
+            size="sm"
+          />
 
           <View className="flex-row items-center bg-primary/10 dark:bg-primary/20 px-2.5 py-1 rounded-full">
             <Ionicons

@@ -1,7 +1,9 @@
 import Button from "@/components/common/Button";
-import EmergencyLevelBadge from "@/components/common/EmergencyLevelBadge";
+import Badge from "@/components/common/Badge";
 import SheetDetailRow from "@/components/map/SheetDetailRow";
 import {
+  emergencyLevelLabel,
+  emergencyLevelVariant,
   hazardTypeLabel,
   pointTypeLabel,
   rescueStatusLabel,
@@ -98,7 +100,19 @@ export const MapPointDetailBottomSheet = React.forwardRef<
             <SheetDetailRow label="Địa chỉ" value={data.address} />
             <SheetDetailRow
               label="Mức độ khẩn cấp"
-              value={<EmergencyLevelBadge level={data.detail.emergencyLevel} />}
+              value={
+                <Badge
+                  variant={
+                    emergencyLevelVariant[data.detail.emergencyLevel] ||
+                    "warning"
+                  }
+                  label={
+                    emergencyLevelLabel[data.detail.emergencyLevel] ||
+                    data.detail.emergencyLevel
+                  }
+                  size="sm"
+                />
+              }
             />
             <SheetDetailRow
               label="Trạng thái"

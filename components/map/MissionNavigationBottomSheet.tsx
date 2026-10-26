@@ -1,5 +1,9 @@
 import Button from "@/components/common/Button";
-import EmergencyLevelBadge from "@/components/common/EmergencyLevelBadge";
+import Badge from "@/components/common/Badge";
+import {
+  emergencyLevelLabel,
+  emergencyLevelVariant,
+} from "@/constants/mapPointLables";
 import SheetDetailRow from "@/components/map/SheetDetailRow";
 import type { EmergencyLevel } from "@/types/map";
 import { Ionicons } from "@expo/vector-icons";
@@ -147,7 +151,18 @@ export const MissionNavigationBottomSheet = forwardRef<
           <SheetDetailRow label="Địa chỉ" value={displayAddress} />
           <SheetDetailRow
             label="Mức độ khẩn cấp"
-            value={<EmergencyLevelBadge level={displayEmergencyLevel} />}
+            value={
+              <Badge
+                variant={
+                  emergencyLevelVariant[displayEmergencyLevel] || "warning"
+                }
+                label={
+                  emergencyLevelLabel[displayEmergencyLevel] ||
+                  displayEmergencyLevel
+                }
+                size="sm"
+              />
+            }
           />
           <SheetDetailRow label="SĐT người báo" value={displayPhone} />
           <SheetDetailRow label="Nội dung cầu cứu" value={displayContent} />
