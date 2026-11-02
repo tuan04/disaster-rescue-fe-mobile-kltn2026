@@ -72,10 +72,13 @@ export interface MemberResponse {
 
 export interface UpdateTeamRequest {
   teamName?: string;
-  status?: TeamStatus;
   vehicles?: string[];
   leaderId?: string;
   leaderPhone?: string;
+}
+
+export interface UpdateTeamStatusRequest {
+  status: "READY" | "OFFLINE";
 }
 
 export type SexEnum = "MALE" | "FEMALE" | "OTHER";

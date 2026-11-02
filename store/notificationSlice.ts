@@ -42,7 +42,9 @@ const notificationSlice = createSlice({
       state.unreadCount += 1;
 
       // Nếu là cảnh báo khẩn cấp hoặc SOS_ALERT -> kích hoạt modal pop-up thời gian thực
-      state.currentAlert = message;
+      if (message.type === "SOS_ALERT") {
+        state.currentAlert = message;
+      }
     },
 
     dismissCurrentAlert: (state) => {

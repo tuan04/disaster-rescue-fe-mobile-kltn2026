@@ -15,6 +15,7 @@ import {
   requestCreateTeam,
   requestToJoinTeam,
   updateTeam,
+  updateTeamStatus,
 } from "@/services/resources-management.service";
 import type {
   AddMembersRequest,
@@ -22,10 +23,12 @@ import type {
   CreateTeamByLeaderRequest,
   JoinTeamRequest,
   MemberResponse,
+  MembershipStatus,
   TeamInvitationResponse,
   TeamResponse,
   TeamSummaryResponse,
   UpdateTeamRequest,
+  UpdateTeamStatusRequest,
 } from "@/types/rescueTeam";
 import type { PageResponse } from "@/types/response";
 import type { UserListResponse } from "@/types/user";
@@ -122,13 +125,13 @@ export function useRequestCreateTeamMutation() {
  */
 export function useTeamMembersQuery(
   teamId?: string,
-  options?: { enabled?: boolean },
+  options?: { status?: MembershipStatus; enabled?: boolean },
 ) {
   return useQuery<MemberResponse[]>({
-    queryKey: ["rescueTeam", "members", teamId] as const,
+    queryKey: ["rescueTeam", "members", teamId, options?.status] as const,
     queryFn: async () => {
       if (!teamId) return [];
-      const res = await getTeamMembers(teamId);
+      const res = await getTeamMembers(teamId, options?.status);
       return res.data ?? [];
     },
     enabled: Boolean(teamId) && (options?.enabled ?? true),
@@ -156,7 +159,7 @@ export function useDisbandTeamMutation() {
 }
 
 /**
- * Hook cập nhật thông tin đội cứu hộ (trạng thái hoạt động, phương tiện...)
+ * Hook cập nhật thông tin đội cứu hộ (tên đội, phương tiện...)
  */
 export function useUpdateTeamMutation() {
   const queryClient = useQueryClient();
@@ -168,6 +171,26 @@ export function useUpdateTeamMutation() {
   >({
     mutationFn: async ({ teamId, payload }) => {
       const res = await updateTeam(teamId, payload);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(teamQueryKeys.myActiveTeam, data);
+      queryClient.invalidateQueries({ queryKey: teamQueryKeys.myActiveTeam });
+    },
+  });
+}
+
+/** Hook bật/tắt nhận nhiệm vụ của đội trưởng qua API trạng thái riêng. */
+export function useUpdateTeamStatusMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    TeamResponse,
+    ApiError,
+    { teamId: string; payload: UpdateTeamStatusRequest }
+  >({
+    mutationFn: async ({ teamId, payload }) => {
+      const res = await updateTeamStatus(teamId, payload);
       return res.data;
     },
     onSuccess: (data) => {

@@ -536,7 +536,7 @@ export const AddMemberBottomSheet = React.forwardRef<
                     color={theme.colors.textMuted}
                   />
                   <Text className="text-xs text-text-muted text-center mt-2 px-4">
-                    Không tìm thấy người cứu hộ nào phù hợp với từ khóa "{debouncedKeyword}".
+                    Không tìm thấy người cứu hộ nào phù hợp với từ khóa `{debouncedKeyword}`.
                   </Text>
                 </View>
               ) : (

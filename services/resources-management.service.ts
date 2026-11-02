@@ -5,10 +5,12 @@ import type {
   CreateTeamByLeaderRequest,
   JoinTeamRequest,
   MemberResponse,
+  MembershipStatus,
   TeamInvitationResponse,
   TeamResponse,
   TeamSummaryResponse,
   UpdateTeamRequest,
+  UpdateTeamStatusRequest,
 } from "@/types/rescueTeam";
 import type { ApiResponse, PageResponse } from "@/types/response";
 import { del, get, patch, post } from "./api";
@@ -70,7 +72,7 @@ export const disbandTeam = async (
 };
 
 /**
- * Cập nhật thông tin đội cứu hộ (trạng thái hoạt động, tên đội, phương tiện)
+ * Cập nhật thông tin đội cứu hộ (tên đội, phương tiện)
  **/
 export const updateTeam = async (
   teamId: string,
@@ -79,13 +81,25 @@ export const updateTeam = async (
   return await patch<TeamResponse>(`/campaign-teams/${teamId}`, payload);
 };
 
+/** Cập nhật READY/OFFLINE qua endpoint riêng, giữ nguyên lớp HTTP dùng chung. */
+export const updateTeamStatus = async (
+  teamId: string,
+  payload: UpdateTeamStatusRequest,
+): Promise<ApiResponse<TeamResponse>> => {
+  return await patch<TeamResponse>(`/campaign-teams/${teamId}/status`, payload);
+};
+
 /**
  * Lấy danh sách thành viên của đội cứu hộ
  **/
 export const getTeamMembers = async (
   teamId: string,
+  status?: MembershipStatus,
 ): Promise<ApiResponse<MemberResponse[]>> => {
-  return await get<MemberResponse[]>(`/campaign-members/team/${teamId}`);
+  const params = status ? { status } : undefined;
+  return await get<MemberResponse[]>(`/campaign-members/team/${teamId}`, {
+    params,
+  });
 };
 
 /**

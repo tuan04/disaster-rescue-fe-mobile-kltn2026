@@ -2,25 +2,27 @@ import Badge from "@/components/common/Badge";
 import Button from "@/components/common/Button";
 import ConfirmModal from "@/components/common/ConfirmModal";
 import Section from "@/components/common/Section";
+import Tip from "@/components/common/Tip";
 import { getRoleLabel, VEHICLE_ICONS } from "@/constants/rescueTeam";
 import { Spacing, useAppTheme } from "@/constants/theme";
 import {
   useDisbandTeamMutation,
   useTeamMembersQuery,
-  useUpdateTeamMutation,
+  useUpdateTeamStatusMutation,
 } from "@/hooks/queries/useRescueTeamQueries";
 import { ApiError } from "@/services/api";
 import type { RootState } from "@/store";
 import type { MemberResponse, TeamResponse } from "@/types/rescueTeam";
 import { Ionicons } from "@expo/vector-icons";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
+import { useFocusEffect } from "expo-router";
 import React, { useCallback, useRef, useState } from "react";
 import { AddMemberBottomSheet } from "./AddMemberBottomSheet";
 import MemberActionBottomSheet from "./MemberActionBottomSheet";
 import TeamMemberCard from "./TeamMemberCard";
 import {
   ActivityIndicator,
-  Modal,
+  AppState,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -32,7 +34,7 @@ import { useSelector } from "react-redux";
 
 export interface MyTeamManagementProps {
   team: TeamResponse;
-  onRefresh?: () => void;
+  onRefresh?: () => void | Promise<unknown>;
   isRefreshing?: boolean;
 }
 
@@ -51,6 +53,7 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
     const isBusy = team.status === "BUSY";
 
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+    const [isRefreshingMembers, setIsRefreshingMembers] = useState(false);
     const [updatingStatus, setUpdatingStatus] = useState<"OFFLINE" | "READY" | null>(null);
     const [selectedMember, setSelectedMember] = useState<MemberResponse | null>(null);
     const addMemberBottomSheetRef = useRef<BottomSheetModal>(null);
@@ -66,9 +69,47 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
     }, []);
 
     const disbandTeamMutation = useDisbandTeamMutation();
-    const updateTeamMutation = useUpdateTeamMutation();
-    const { data: members = [], isLoading: isLoadingMembers } =
-      useTeamMembersQuery(isApproved ? team.id : undefined);
+    const updateTeamStatusMutation = useUpdateTeamStatusMutation();
+    const {
+      data: members = [],
+      isLoading: isLoadingMembers,
+      refetch: refetchMembers,
+    } = useTeamMembersQuery(isApproved ? team.id : undefined, { status: "ACCEPTED" });
+
+    // Changes made on another device need a fresh request on this device.
+    useFocusEffect(
+      useCallback(() => {
+        if (!isApproved || !team.id) return;
+
+        const refreshMembers = () => {
+          if (AppState.currentState === "active") {
+            void refetchMembers({ cancelRefetch: false });
+          }
+        };
+        refreshMembers();
+        const interval = setInterval(refreshMembers, 5000);
+        const subscription = AppState.addEventListener("change", (state) => {
+          if (state === "active") refreshMembers();
+        });
+
+        return () => {
+          clearInterval(interval);
+          subscription.remove();
+        };
+      }, [isApproved, team.id, refetchMembers]),
+    );
+
+    const handleRefresh = useCallback(async () => {
+      setIsRefreshingMembers(true);
+      try {
+        await Promise.all([
+          onRefresh?.(),
+          ...(isApproved ? [refetchMembers()] : []),
+        ]);
+      } finally {
+        setIsRefreshingMembers(false);
+      }
+    }, [onRefresh, isApproved, refetchMembers]);
 
     const handleStatusChange = useCallback(
       async (newStatus: "OFFLINE" | "READY") => {
@@ -100,7 +141,7 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
 
         setUpdatingStatus(newStatus);
         try {
-          await updateTeamMutation.mutateAsync({
+          await updateTeamStatusMutation.mutateAsync({
             teamId: team.id,
             payload: { status: newStatus },
           });
@@ -112,18 +153,20 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
                 ? "Đội đã sẵn sàng nhận nhiệm vụ cứu nạn."
                 : "Đội đã chuyển sang trạng thái nghỉ ngơi.",
           });
-        } catch (error: any) {
-          const err = error as ApiError;
+        } catch (error: unknown) {
           Toast.show({
             type: "error",
             text1: "Cập nhật thất bại",
-            text2: err.message || "Không thể cập nhật trạng thái lúc này.",
+            text2:
+              error instanceof Error && error.message
+                ? error.message
+                : "Không thể cập nhật trạng thái lúc này.",
           });
         } finally {
           setUpdatingStatus(null);
         }
       },
-      [isLeader, isPending, team.id, team.status, updateTeamMutation],
+      [isLeader, isPending, team.id, team.status, updateTeamStatusMutation],
     );
 
     const handleConfirmDisband = useCallback(async () => {
@@ -158,16 +201,21 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
           }}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            onRefresh ? (
-              <RefreshControl
-                refreshing={isRefreshing}
-                onRefresh={onRefresh}
-                colors={[theme.colors.primary]}
-                tintColor={theme.colors.primary}
-              />
-            ) : undefined
+            <RefreshControl
+              refreshing={isRefreshing || isRefreshingMembers}
+              onRefresh={handleRefresh}
+              colors={[theme.colors.primary]}
+              tintColor={theme.colors.primary}
+            />
           }
         >
+          {isPending && (
+            <Tip
+              text="Đang chờ Ban quản lý xét duyệt"
+              variant="warning"
+              icon="shield-outline"
+            />
+          )}
           {/* 1. Header Card: Avatar đội & Tên đội / Chiến dịch */}
           <Section>
             <View className="flex-row items-center">
@@ -211,41 +259,6 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
               </View>
             </View>
           </Section>
-          {/* 2. Banner thông báo khi ở trạng thái PENDING */}
-          {isPending && (
-            <View
-              style={{
-                backgroundColor: `${theme.colors.warning}12`,
-                borderColor: `${theme.colors.warning}35`,
-              }}
-              className="p-4 rounded-2xl border"
-            >
-              <View className="flex-row items-center mb-1.5">
-                <Ionicons
-                  name="shield-outline"
-                  size={20}
-                  color={theme.colors.warning}
-                  style={{ marginRight: 8 }}
-                />
-                <Text className="text-sm font-bold text-warning">
-                  Đang chờ Ban quản lý xét duyệt
-                </Text>
-              </View>
-
-              <Text className="text-xs text-text leading-5">
-                Yêu cầu tạo đội của bạn đã được tiếp nhận và đang trong quá
-                trình thẩm duyệt. Sau khi được duyệt, bạn có thể nhận nhiệm vụ
-                cứu hộ và mời thành viên vào đội.
-              </Text>
-
-              {team.requestedAt && (
-                <Text className="text-[11px] text-text-muted mt-2">
-                  Thời gian gửi: {team.requestedAt}
-                </Text>
-              )}
-            </View>
-          )}
-
           {/* 3. Thẻ Trạng thái hoạt động */}
           <Section
             title="Trạng thái hoạt động"
@@ -274,9 +287,9 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
                   />
                 }
                 className="flex-1 min-h-[42px]"
-                disabled={updateTeamMutation.isPending}
+                disabled={updateTeamStatusMutation.isPending}
                 loading={
-                  updateTeamMutation.isPending && updatingStatus === "OFFLINE"
+                  updateTeamStatusMutation.isPending && updatingStatus === "OFFLINE"
                 }
                 onPress={() => handleStatusChange("OFFLINE")}
               />
@@ -301,9 +314,9 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
                   />
                 }
                 className="flex-1 min-h-[42px]"
-                disabled={updateTeamMutation.isPending}
+                disabled={updateTeamStatusMutation.isPending}
                 loading={
-                  updateTeamMutation.isPending && updatingStatus === "READY"
+                  updateTeamStatusMutation.isPending && updatingStatus === "READY"
                 }
                 onPress={() => handleStatusChange("READY")}
               />
@@ -391,37 +404,26 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
               </Text>
             ) : (
               <View className="gap-2">
-                {members.map((m: MemberResponse) => {
-                  const isInvited = m.membershipStatus === "INVITED";
-                  return (
-                    <TeamMemberCard
-                      key={m.id}
-                      avatarUrl={m.avatarUrl}
-                      fullName={m.fullName}
-                      phone={m.phone}
-                      onPress={() => handlePressMember(m)}
-                      rightElement={
-                        <View className="flex-row items-center gap-1.5">
-                          {isInvited ? (
-                            <Badge
-                              label="Chờ phản hồi"
-                              variant="warning"
-                              size="sm"
-                            />
-                          ) : (
-                            <Badge
-                              label={getRoleLabel(m.roleInTeam)}
-                              variant={
-                                m.roleInTeam === "LEADER" ? "primary" : "neutral"
-                              }
-                              size="sm"
-                            />
-                          )}
-                        </View>
-                      }
-                    />
-                  );
-                })}
+                {members.map((m: MemberResponse) => (
+                  <TeamMemberCard
+                    key={m.id}
+                    avatarUrl={m.avatarUrl}
+                    fullName={m.fullName}
+                    phone={m.phone}
+                    onPress={() => handlePressMember(m)}
+                    rightElement={
+                      <View className="flex-row items-center gap-1.5">
+                        <Badge
+                          label={getRoleLabel(m.roleInTeam)}
+                          variant={
+                            m.roleInTeam === "LEADER" ? "primary" : "neutral"
+                          }
+                          size="sm"
+                        />
+                      </View>
+                    }
+                  />
+                ))}
               </View>
             )}
           </Section>

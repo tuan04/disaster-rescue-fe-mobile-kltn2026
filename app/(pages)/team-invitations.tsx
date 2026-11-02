@@ -515,31 +515,6 @@ export default function TeamInvitationsScreen() {
         />
       }
     >
-      {/* Banner thông báo dành cho Đội trưởng */}
-      {isLeader && myTeam && (
-        <View
-          style={{
-            backgroundColor: `${theme.colors.primary}12`,
-            borderColor: `${theme.colors.primary}30`,
-          }}
-          className="mx-4 mt-3 px-3.5 py-2.5 rounded-lg border flex-row items-center justify-between"
-        >
-          <View className="flex-row items-center flex-1 mr-2">
-            <Ionicons
-              name="shield-checkmark"
-              size={18}
-              color={theme.colors.primary}
-              style={{ marginRight: 8 }}
-            />
-            <Text className="text-xs font-semibold text-text" numberOfLines={1}>
-              Đội phụ trách:{" "}
-              <Text className="font-bold text-primary">{myTeam.teamName}</Text>
-            </Text>
-          </View>
-          <Badge label="Đội trưởng" variant="primary" size="sm" />
-        </View>
-      )}
-
       {/* Tabs chuyển đổi */}
       <SegmentedTabs
         tabs={tabs}

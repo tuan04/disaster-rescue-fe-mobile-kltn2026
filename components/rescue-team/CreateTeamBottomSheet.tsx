@@ -1,4 +1,5 @@
 import Button from "@/components/common/Button";
+import BottomSheetInput from "@/components/common/BottomSheetInput";
 import { useAppTheme, Spacing } from "@/constants/theme";
 import { VEHICLE_ICONS } from "@/constants/rescueTeam";
 import {
@@ -24,7 +25,6 @@ import {
   ActivityIndicator,
   Pressable,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -424,31 +424,15 @@ export const CreateTeamBottomSheet = React.memo(
                 )}
               </View>
 
-              <View>
-                <Text className="text-sm font-bold text-text mb-2">
-                  Tên đội cứu hộ <Text className="text-danger">*</Text>
-                </Text>
-                <TextInput
-                  value={teamName}
-                  onChangeText={handleTeamNameChange}
-                  placeholder="VD: Đội phản ứng nhanh Ba Đình"
-                  placeholderTextColor={theme.colors.textMuted}
-                  style={{
-                    backgroundColor: theme.colors.background,
-                    borderColor: teamNameError
-                      ? theme.colors.danger
-                      : theme.colors.border,
-                    color: theme.colors.text,
-                  }}
-                  className="p-3.5 rounded-xl border text-sm font-medium"
-                  maxLength={80}
-                />
-                {teamNameError && (
-                  <Text className="text-xs text-danger mt-1.5 font-medium">
-                    {teamNameError}
-                  </Text>
-                )}
-              </View>
+              <BottomSheetInput
+                label="Tên đội cứu hộ"
+                required
+                value={teamName}
+                onChangeText={handleTeamNameChange}
+                placeholder="VD: Đội phản ứng nhanh Ba Đình"
+                error={teamNameError}
+                maxLength={80}
+              />
 
               <View>
                 <View className="flex-row items-center justify-between mb-2">
@@ -476,21 +460,15 @@ export const CreateTeamBottomSheet = React.memo(
                 </View>
               </View>
 
-              <View>
-                <Text className="text-sm font-bold text-text mb-2">
-                  Thông tin Đội trưởng
-                </Text>
-                <TextInput
-                  value={leaderInfoText}
-                  editable={false}
-                  style={{
-                    backgroundColor: theme.colors.surfaceVariant,
-                    borderColor: theme.colors.border,
-                    color: theme.colors.text,
-                  }}
-                  className="p-3.5 rounded-xl border text-sm font-medium opacity-80"
-                />
-              </View>
+              <BottomSheetInput
+                label="Thông tin Đội trưởng"
+                value={leaderInfoText}
+                editable={false}
+                containerStyle={{
+                  backgroundColor: theme.colors.surfaceVariant,
+                }}
+                containerClassName="opacity-80"
+              />
 
               <View className="flex-row gap-3 pt-2">
                 <Button
