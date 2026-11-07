@@ -5,7 +5,7 @@ import { getRoleLabel } from "@/constants/rescueTeam";
 import { useAppTheme } from "@/constants/theme";
 import {
   useRemoveTeamMemberMutation,
-  useUpdateTeamMutation,
+  useTransferLeaderMutation,
 } from "@/hooks/queries/useRescueTeamQueries";
 import { ApiError } from "@/services/api";
 import type { MemberResponse, TeamResponse } from "@/types/rescueTeam";
@@ -52,7 +52,7 @@ export const MemberActionBottomSheet = forwardRef<
     // Quản lý Modal popup xác nhận nổi lên giữa màn hình
     const [activeModal, setActiveModal] = useState<ActiveActionModal>(null);
 
-    const updateTeamMutation = useUpdateTeamMutation();
+    const transferLeaderMutation = useTransferLeaderMutation();
     const removeMemberMutation = useRemoveTeamMemberMutation(team.id);
 
     const isSelf = Boolean(member && member.memberId === currentUserId);
@@ -91,11 +91,10 @@ export const MemberActionBottomSheet = forwardRef<
       if (!member) return;
 
       try {
-        await updateTeamMutation.mutateAsync({
+        await transferLeaderMutation.mutateAsync({
           teamId: team.id,
           payload: {
-            leaderId: member.memberId,
-            leaderPhone: member.phone,
+            newLeaderId: member.memberId,
           },
         });
 
@@ -116,7 +115,7 @@ export const MemberActionBottomSheet = forwardRef<
           text2: err.message || "Không thể chuyển giao quyền Đội trưởng.",
         });
       }
-    }, [handleCloseSheet, member, onSuccess, team.id, updateTeamMutation]);
+    }, [handleCloseSheet, member, onSuccess, team.id, transferLeaderMutation]);
 
     // Xác nhận Mời ra khỏi đội
     const handleConfirmRemoveMember = useCallback(async () => {
@@ -161,7 +160,7 @@ export const MemberActionBottomSheet = forwardRef<
           ref={ref}
           enableDynamicSizing
           enablePanDownToClose={
-            !updateTeamMutation.isPending && !removeMemberMutation.isPending
+            !transferLeaderMutation.isPending && !removeMemberMutation.isPending
           }
           backdropComponent={renderBackdrop}
           backgroundStyle={{ backgroundColor: theme.colors.surface }}
@@ -283,7 +282,7 @@ export const MemberActionBottomSheet = forwardRef<
           transparent
           animationType="fade"
           onRequestClose={() =>
-            !updateTeamMutation.isPending && setActiveModal(null)
+            !transferLeaderMutation.isPending && setActiveModal(null)
           }
         >
           <View className="flex-1 bg-black/60 items-center justify-center p-4">
@@ -312,15 +311,15 @@ export const MemberActionBottomSheet = forwardRef<
                   title="Hủy"
                   variant="outline"
                   onPress={() => setActiveModal(null)}
-                  disabled={updateTeamMutation.isPending}
+                  disabled={transferLeaderMutation.isPending}
                   className="flex-1"
                 />
                 <Button
                   title="Xác nhận"
                   variant="primary"
                   onPress={handleConfirmAppointLeader}
-                  loading={updateTeamMutation.isPending}
-                  disabled={updateTeamMutation.isPending}
+                  loading={transferLeaderMutation.isPending}
+                  disabled={transferLeaderMutation.isPending}
                   className="flex-1"
                 />
               </View>

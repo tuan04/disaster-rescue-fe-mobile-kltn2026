@@ -73,8 +73,10 @@ export interface MemberResponse {
 export interface UpdateTeamRequest {
   teamName?: string;
   vehicles?: string[];
-  leaderId?: string;
-  leaderPhone?: string;
+}
+
+export interface TransferLeaderRequest {
+  newLeaderId: string;
 }
 
 export interface UpdateTeamStatusRequest {

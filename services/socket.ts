@@ -20,8 +20,6 @@ export class WebSocketClient {
   private currentToken?: string;
 
   public async connect(token?: string): Promise<void> {
-    if (this.client && this.isClientConnected) return;
-
     let resolvedToken = token;
     if (!resolvedToken) {
       try {
@@ -29,6 +27,13 @@ export class WebSocketClient {
       } catch {
         resolvedToken = undefined;
       }
+    }
+
+    if (this.client && this.isClientConnected) {
+      if (resolvedToken !== this.currentToken) {
+        await this.reconnect(resolvedToken);
+      }
+      return;
     }
     this.currentToken = resolvedToken;
 

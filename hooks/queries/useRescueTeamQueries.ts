@@ -14,6 +14,7 @@ import {
   removeTeamMember,
   requestCreateTeam,
   requestToJoinTeam,
+  transferLeader,
   updateTeam,
   updateTeamStatus,
 } from "@/services/resources-management.service";
@@ -27,6 +28,7 @@ import type {
   TeamInvitationResponse,
   TeamResponse,
   TeamSummaryResponse,
+  TransferLeaderRequest,
   UpdateTeamRequest,
   UpdateTeamStatusRequest,
 } from "@/types/rescueTeam";
@@ -161,6 +163,30 @@ export function useDisbandTeamMutation() {
 /**
  * Hook cập nhật thông tin đội cứu hộ (tên đội, phương tiện...)
  */
+export function useTransferLeaderMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    TeamResponse,
+    ApiError,
+    { teamId: string; payload: TransferLeaderRequest }
+  >({
+    mutationFn: async ({ teamId, payload }) => {
+      const res = await transferLeader(teamId, payload);
+      return res.data;
+    },
+    onSuccess: (data, variables) => {
+      queryClient.setQueryData(teamQueryKeys.myActiveTeam, data);
+      queryClient.invalidateQueries({ queryKey: teamQueryKeys.myActiveTeam });
+      if (variables.teamId) {
+        queryClient.invalidateQueries({
+          queryKey: ["rescueTeam", "members", variables.teamId],
+        });
+      }
+    },
+  });
+}
+
 export function useUpdateTeamMutation() {
   const queryClient = useQueryClient();
 

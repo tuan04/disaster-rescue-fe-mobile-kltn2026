@@ -19,6 +19,10 @@ export function useNotificationSocket() {
   );
 
   useEffect(() => {
+    void websocketService.connect();
+  }, [user?.id]);
+
+  useEffect(() => {
     const handleIncomingNotification = async (
       message: any,
       sourceTopic: string,

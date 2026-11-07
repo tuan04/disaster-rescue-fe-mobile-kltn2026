@@ -10,6 +10,7 @@ import { useAppTheme } from "@/constants/theme";
 import {
   useActiveTeamsQuery,
   useMyActiveTeamQuery,
+  useMyInvitationsQuery,
   useRequestJoinTeamMutation,
   useTeamMembersQuery,
 } from "@/hooks/queries/useRescueTeamQueries";
@@ -158,13 +159,18 @@ export default function RescueTeamScreen() {
   const { data: teamMembers = [] } = useTeamMembersQuery(myTeam?.id, {
     enabled: Boolean(myTeam?.id && isLeader),
   });
-  const pendingSentCount = useMemo(
-    () =>
-      isLeader
-        ? teamMembers.filter((m) => m.membershipStatus === "INVITED").length
-        : 0,
-    [isLeader, teamMembers],
-  );
+  const { data: myInvitations = [] } = useMyInvitationsQuery({
+    enabled: Boolean(isAuthenticated && !isLeader),
+  });
+
+  const pendingBadgeCount = useMemo(() => {
+    if (isLeader) {
+      return teamMembers.filter(
+        (m) => m.membershipStatus === "REQUESTED" || m.membershipStatus === "INVITED",
+      ).length;
+    }
+    return myInvitations.filter((inv) => inv.membershipStatus === "INVITED").length;
+  }, [isLeader, teamMembers, myInvitations]);
 
   const headerRightButtons = (
     <View className="flex-row items-center gap-1">
@@ -178,13 +184,13 @@ export default function RescueTeamScreen() {
           size={20}
           color={theme.colors.onPrimary}
         />
-        {pendingSentCount > 0 && (
+        {pendingBadgeCount > 0 && (
           <View
             style={{ backgroundColor: theme.colors.warning }}
             className="absolute top-1 right-1 min-w-[15px] h-[15px] rounded-full items-center justify-center px-0.5 border border-primary"
           >
             <Text className="text-[9px] font-bold text-white">
-              {pendingSentCount > 9 ? "9+" : pendingSentCount}
+              {pendingBadgeCount > 9 ? "9+" : pendingBadgeCount}
             </Text>
           </View>
         )}

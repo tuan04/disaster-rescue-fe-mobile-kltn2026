@@ -87,13 +87,12 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
           }
         };
         refreshMembers();
-        const interval = setInterval(refreshMembers, 5000);
+
         const subscription = AppState.addEventListener("change", (state) => {
           if (state === "active") refreshMembers();
         });
 
         return () => {
-          clearInterval(interval);
           subscription.remove();
         };
       }, [isApproved, team.id, refetchMembers]),

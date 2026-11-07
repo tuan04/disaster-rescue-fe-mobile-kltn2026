@@ -9,6 +9,7 @@ import type {
   TeamInvitationResponse,
   TeamResponse,
   TeamSummaryResponse,
+  TransferLeaderRequest,
   UpdateTeamRequest,
   UpdateTeamStatusRequest,
 } from "@/types/rescueTeam";
@@ -74,6 +75,13 @@ export const disbandTeam = async (
 /**
  * Cập nhật thông tin đội cứu hộ (tên đội, phương tiện)
  **/
+export const transferLeader = async (
+  teamId: string,
+  payload: TransferLeaderRequest,
+): Promise<ApiResponse<TeamResponse>> => {
+  return await patch<TeamResponse>(`/campaign-teams/${teamId}/leader`, payload);
+};
+
 export const updateTeam = async (
   teamId: string,
   payload: UpdateTeamRequest,
