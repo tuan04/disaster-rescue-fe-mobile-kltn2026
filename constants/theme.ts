@@ -12,6 +12,7 @@ export const ColorTokens = {
     secondary: "#0ea5e9",
     background: "#f8fafc",
     surface: "#ffffff",
+    border: "#e2e8f0",
     danger: "#dc2626",
     success: "#16a34a",
     warning: "#d97706",
@@ -23,6 +24,7 @@ export const ColorTokens = {
     secondary: "#38bdf8",
     background: "#0f172a",
     surface: "#1e293b",
+    border: "#334155",
     danger: "#ef4444",
     success: "#22c55e",
     warning: "#f59e0b",
@@ -45,6 +47,7 @@ export type ThemeColors = {
   onPrimary: string;
   onSecondary: string;
   outline: string;
+  border: string;
   danger: string;
   success: string;
   warning: string;
@@ -73,6 +76,7 @@ export const LightTheme: AppTheme = {
     onPrimary: "#ffffff",
     onSecondary: "#ffffff",
     outline: ColorTokens.light.textMuted,
+    border: ColorTokens.light.border,
     danger: ColorTokens.light.danger,
     success: ColorTokens.light.success,
     warning: ColorTokens.light.warning,
@@ -97,6 +101,7 @@ export const DarkTheme: AppTheme = {
     onPrimary: "#ffffff",
     onSecondary: "#ffffff",
     outline: ColorTokens.dark.textMuted,
+    border: ColorTokens.dark.border,
     danger: ColorTokens.dark.danger,
     success: ColorTokens.dark.success,
     warning: ColorTokens.dark.warning,
@@ -113,7 +118,7 @@ export const useAppTheme = (): AppTheme => {
 export const useTheme = useAppTheme;
 
 export const Spacing = {
-  screenHorizontal: wp("5%"),
+  screenHorizontal: wp("3%"),
   screenVertical: hp("2%"),
   xs: 4,
   sm: 8,

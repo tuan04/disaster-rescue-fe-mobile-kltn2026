@@ -1,6 +1,7 @@
 import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import SearchBar from "@/components/common/SearchBar";
+import FilterPills from "@/components/common/FilterPills";
 import MapPointDetailBottomSheet from "@/components/map/MapPointDetailBottomSheet";
 import SafePointItem from "@/components/map/SafePointItem";
 import { safePointTypeLabel } from "@/constants/mapPointLables";
@@ -136,36 +137,12 @@ export default function SafePointScreen() {
       />
 
       {/* Filter Horizontal Chips */}
-      <View className="mb-3">
-        <FlatList
-          horizontal
-          data={SAFE_POINT_TYPE_OPTIONS}
-          keyExtractor={(item) => item.key}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingRight: 16 }}
-          renderItem={({ item }) => {
-            const isSelected = selectedType === item.key;
-            return (
-              <Pressable
-                onPress={() => setSelectedType(item.key)}
-                className={`mr-2 rounded-full px-3.5 py-1.5 ${
-                  isSelected
-                    ? "bg-success"
-                    : "bg-surface shadow-xs"
-                }`}
-              >
-                <Text
-                  className={`text-xs font-medium ${
-                    isSelected ? "text-white font-semibold" : "text-text-muted"
-                  }`}
-                >
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          }}
-        />
-      </View>
+      <FilterPills
+        options={SAFE_POINT_TYPE_OPTIONS}
+        selectedKey={selectedType}
+        onSelect={setSelectedType}
+        variant="success"
+      />
 
       {/* List content */}
       {isLoading ? (

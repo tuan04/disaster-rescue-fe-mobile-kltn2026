@@ -1,6 +1,7 @@
 import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import SearchBar from "@/components/common/SearchBar";
+import FilterPills from "@/components/common/FilterPills";
 import CreateHazardBottomSheet from "@/components/map/CreateHazardBottomSheet";
 import HazardPointItem from "@/components/map/HazardPointItem";
 import MapPointDetailBottomSheet from "@/components/map/MapPointDetailBottomSheet";
@@ -141,36 +142,12 @@ export default function HazardPointScreen() {
       />
 
       {/* Filter Horizontal Chips */}
-      <View className="mb-3">
-        <FlatList
-          horizontal
-          data={HAZARD_TYPE_OPTIONS}
-          keyExtractor={(item) => item.key}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingRight: 16 }}
-          renderItem={({ item }) => {
-            const isSelected = selectedType === item.key;
-            return (
-              <Pressable
-                onPress={() => setSelectedType(item.key)}
-                className={`mr-2 rounded-full px-3.5 py-1.5 ${
-                  isSelected
-                    ? "bg-warning"
-                    : "bg-surface shadow-xs"
-                }`}
-              >
-                <Text
-                  className={`text-xs font-medium ${
-                    isSelected ? "text-white font-semibold" : "text-text-muted"
-                  }`}
-                >
-                  {item.label}
-                </Text>
-              </Pressable>
-            );
-          }}
-        />
-      </View>
+      <FilterPills
+        options={HAZARD_TYPE_OPTIONS}
+        selectedKey={selectedType}
+        onSelect={setSelectedType}
+        variant="warning"
+      />
 
       {/* List content */}
       {isLoading ? (

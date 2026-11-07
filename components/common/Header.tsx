@@ -69,7 +69,7 @@ export default function Header({
             className="mr-3 h-10 w-10 items-center justify-center rounded-full bg-white/20 active:opacity-70"
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           >
-            <Ionicons name="arrow-back" size={20} color="#ffffff" />
+            <Ionicons name="arrow-back" size={20} color={theme.colors.onPrimary} />
           </Pressable>
         ) : null}
       </View>
@@ -82,7 +82,8 @@ export default function Header({
           <View>
             {title ? (
               <Text
-                className={`text-lg font-bold text-white ${titleClassName}`}
+                style={{ color: theme.colors.onPrimary }}
+                className={`text-lg font-bold ${titleClassName}`}
                 numberOfLines={1}
               >
                 {title}
@@ -90,7 +91,8 @@ export default function Header({
             ) : null}
             {subtitle ? (
               <Text
-                className={`text-xs font-medium text-white/85 mt-0.5 ${subtitleClassName}`}
+                style={{ color: theme.colors.onPrimary, opacity: 0.85 }}
+                className={`text-xs font-medium mt-0.5 ${subtitleClassName}`}
                 numberOfLines={1}
               >
                 {subtitle}

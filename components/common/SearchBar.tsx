@@ -41,15 +41,15 @@ export default function SearchBar({
 
   return (
     <View
-      style={style}
-      className={`relative flex-row items-center rounded-xl border border-gray-200 bg-white px-3 py-0.5 shadow-xs dark:border-gray-700 dark:bg-gray-800 ${className}`}
+      style={[{ borderColor: theme.colors.border }, style]}
+      className={`relative flex-row items-center rounded-xl border bg-surface px-3 py-0.5 shadow-xs ${className}`}
     >
-      <Ionicons name="search" size={18} color="#94a3b8" />
+      <Ionicons name="search" size={18} color={theme.colors.textMuted} />
       <TextInput
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor="#94a3b8"
+        placeholderTextColor={theme.colors.textMuted}
         className="flex-1 px-2 py-2 text-sm text-text"
         returnKeyType="search"
         autoCapitalize="none"
@@ -63,7 +63,7 @@ export default function SearchBar({
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           className="active:opacity-70"
         >
-          <Ionicons name="close-circle" size={18} color="#94a3b8" />
+          <Ionicons name="close-circle" size={18} color={theme.colors.textMuted} />
         </Pressable>
       ) : null}
     </View>

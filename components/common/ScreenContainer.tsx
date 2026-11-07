@@ -11,6 +11,7 @@ interface Props {
   isEdgeToEdge?: boolean;
   className?: string;
   header?: React.ReactNode;
+  noPaddingHorizontal?: boolean;
 }
 
 export default function ScreenContainer({
@@ -20,6 +21,7 @@ export default function ScreenContainer({
   isEdgeToEdge = false,
   className,
   header,
+  noPaddingHorizontal = false,
 }: Props) {
   const theme = useTheme();
   const insets = useSafeAreaInsets(); // Lấy số đo tai thỏ
@@ -35,7 +37,7 @@ export default function ScreenContainer({
   const paddingStyle = !isEdgeToEdge && {
     paddingTop: header ? Spacing.sm : Spacing.screenVertical,
     paddingBottom: insets.bottom + Spacing.screenVertical,
-    paddingHorizontal: Spacing.screenHorizontal,
+    paddingHorizontal: noPaddingHorizontal ? 0 : Spacing.screenHorizontal,
   };
 
   const scrollableContentStyle = [
