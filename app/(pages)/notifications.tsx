@@ -185,6 +185,11 @@ export default function NotificationsScreen() {
       });
     } else if (typeUpper === "TEAM_INVITED" || typeUpper === "TEAM_JOIN_REQUESTED") {
       router.push("/(pages)/team-invitations");
+    } else if (typeUpper === "TEAM_INVENTORY_ALLOCATED") {
+      router.push({
+        pathname: "/(pages)/team-inventory",
+        params: refId ? { teamId: refId } : undefined,
+      });
     } else if (typeUpper.startsWith("TEAM_")) {
       router.push("/(pages)/rescue-team");
     } else if (typeUpper.includes("HAZARD")) {

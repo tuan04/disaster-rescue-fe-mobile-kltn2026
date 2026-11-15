@@ -3,6 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import React, { forwardRef, useState } from "react";
 import {
+  ActivityIndicator,
   Pressable,
   type StyleProp,
   Text,
@@ -21,6 +22,7 @@ export interface BottomSheetInputProps extends TextInputProps {
   rightElement?: React.ReactNode;
   clearable?: boolean;
   onClear?: () => void;
+  isLoading?: boolean;
   showCharCount?: boolean;
   wrapperClassName?: string;
   wrapperStyle?: StyleProp<ViewStyle>;
@@ -31,7 +33,7 @@ export interface BottomSheetInputProps extends TextInputProps {
   inputClassName?: string;
 }
 
-const BottomSheetInputComponent = forwardRef<any, BottomSheetInputProps>(
+const BottomSheetInput = forwardRef<any, BottomSheetInputProps>(
   (props, ref) => {
     const {
       label,
@@ -42,6 +44,7 @@ const BottomSheetInputComponent = forwardRef<any, BottomSheetInputProps>(
       rightElement,
       clearable = false,
       onClear,
+      isLoading = false,
       showCharCount = false,
       wrapperClassName = "",
       wrapperStyle,
@@ -96,7 +99,7 @@ const BottomSheetInputComponent = forwardRef<any, BottomSheetInputProps>(
         <View
           style={[
             {
-              backgroundColor: theme.colors.background,
+              backgroundColor: theme.colors.surface,
               borderColor: hasError
                 ? theme.colors.danger
                 : isFocused
@@ -105,14 +108,18 @@ const BottomSheetInputComponent = forwardRef<any, BottomSheetInputProps>(
             },
             containerStyle,
           ]}
-          className={`flex-row rounded-xl border px-3 ${
+          className={`relative flex-row rounded-xl border bg-surface px-3 py-0.5 shadow-xs ${
             isMultiline
               ? "items-start py-2.5 min-h-[88px]"
               : "items-center min-h-[44px]"
           } ${containerClassName}`}
         >
           {icon ? (
-            <View className={`mr-2.5 items-center justify-center ${isMultiline ? "mt-1" : ""}`}>
+            <View
+              className={`items-center justify-center ${
+                isMultiline ? "mt-2" : ""
+              }`}
+            >
               {typeof icon === "string" ? (
                 <Ionicons
                   name={icon as keyof typeof Ionicons.glyphMap}
@@ -152,21 +159,23 @@ const BottomSheetInputComponent = forwardRef<any, BottomSheetInputProps>(
             style={[
               {
                 color: theme.colors.text,
-                fontSize: 13,
+                fontSize: 14,
               },
               style,
             ]}
-            className={`flex-1 text-text ${
+            className={`flex-1 text-sm text-text ${icon ? "px-2" : "px-1"} ${
               isMultiline ? "min-h-[72px] py-1" : "py-2"
             } ${inputClassName}`}
             {...restProps}
           />
 
-          {clearable && hasValue && (
+          {isLoading ? (
+            <ActivityIndicator size="small" color={theme.colors.primary} />
+          ) : clearable && hasValue ? (
             <Pressable
               onPress={handleClear}
-              hitSlop={8}
-              className="p-1 items-center justify-center mr-0.5 active:opacity-60"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              className="active:opacity-70"
             >
               <Ionicons
                 name="close-circle"
@@ -174,13 +183,13 @@ const BottomSheetInputComponent = forwardRef<any, BottomSheetInputProps>(
                 color={theme.colors.textMuted}
               />
             </Pressable>
-          )}
+          ) : null}
 
           {isPassword && (
             <Pressable
               onPress={() => setShowPassword((prev) => !prev)}
-              hitSlop={8}
-              className="p-1 items-center justify-center ml-0.5 active:opacity-60"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              className="ml-2 active:opacity-70"
             >
               <Ionicons
                 name={showPassword ? "eye-off-outline" : "eye-outline"}
@@ -202,7 +211,7 @@ const BottomSheetInputComponent = forwardRef<any, BottomSheetInputProps>(
                   size={14}
                   color={theme.colors.danger}
                   style={{ marginRight: 4 }}
-                />
+               />
                 <Text className="text-xs text-danger font-medium flex-1">
                   {error}
                 </Text>
@@ -225,7 +234,4 @@ const BottomSheetInputComponent = forwardRef<any, BottomSheetInputProps>(
   }
 );
 
-BottomSheetInputComponent.displayName = "BottomSheetInput";
-
-export const BottomSheetInput = BottomSheetInputComponent;
 export default BottomSheetInput;
