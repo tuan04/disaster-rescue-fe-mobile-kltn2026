@@ -70,8 +70,8 @@ export default function SOSRequestScreen() {
   useEffect(() => {
     const checkPendingSelf = async () => {
       try {
-        const hasPending = await hasPendingSelfSOSRequest();
-        setHasPendingSelf(hasPending);
+        // const hasPending = await hasPendingSelfSOSRequest();
+        // setHasPendingSelf(hasPending);
       } catch (err) {
         console.error("Lỗi kiểm tra yêu cầu cứu hộ tự thân:", err);
       }
