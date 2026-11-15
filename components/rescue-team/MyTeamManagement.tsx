@@ -6,6 +6,10 @@ import Tip from "@/components/common/Tip";
 import { getRoleLabel, VEHICLE_ICONS } from "@/constants/rescueTeam";
 import { Spacing, useAppTheme } from "@/constants/theme";
 import {
+  inventoryQueryKeys,
+  useTeamInventoriesQuery,
+} from "@/hooks/queries/useInventoryQueries";
+import {
   useDisbandTeamMutation,
   useTeamMembersQuery,
   useUpdateTeamStatusMutation,
@@ -15,7 +19,8 @@ import type { RootState } from "@/store";
 import type { MemberResponse, TeamResponse } from "@/types/rescueTeam";
 import { Ionicons } from "@expo/vector-icons";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { useFocusEffect } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useRef, useState } from "react";
 import { AddMemberBottomSheet } from "./AddMemberBottomSheet";
 import MemberActionBottomSheet from "./MemberActionBottomSheet";
@@ -59,6 +64,8 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
     const addMemberBottomSheetRef = useRef<BottomSheetModal>(null);
     const memberActionBottomSheetRef = useRef<BottomSheetModal>(null);
 
+    const queryClient = useQueryClient();
+
     const handleOpenAddMember = useCallback(() => {
       addMemberBottomSheetRef.current?.present();
     }, []);
@@ -84,6 +91,9 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
         const refreshMembers = () => {
           if (AppState.currentState === "active") {
             void refetchMembers({ cancelRefetch: false });
+            void queryClient.invalidateQueries({
+              queryKey: inventoryQueryKeys.teamInventories(team.id),
+            });
           }
         };
         refreshMembers();
@@ -95,7 +105,7 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
         return () => {
           subscription.remove();
         };
-      }, [isApproved, team.id, refetchMembers]),
+      }, [isApproved, team.id, refetchMembers, queryClient]),
     );
 
     const handleRefresh = useCallback(async () => {
@@ -104,11 +114,18 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
         await Promise.all([
           onRefresh?.(),
           ...(isApproved ? [refetchMembers()] : []),
+          ...(isApproved && team.id
+            ? [
+                queryClient.invalidateQueries({
+                  queryKey: inventoryQueryKeys.teamInventories(team.id),
+                }),
+              ]
+            : []),
         ]);
       } finally {
         setIsRefreshingMembers(false);
       }
-    }, [onRefresh, isApproved, refetchMembers]);
+    }, [onRefresh, isApproved, refetchMembers, team.id, queryClient]);
 
     const handleStatusChange = useCallback(
       async (newStatus: "OFFLINE" | "READY") => {
@@ -364,7 +381,42 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
             )}
           </Section>
 
-          {/* 5. Danh sách Thành viên */}
+          {/* 5. Mục chuyển sang Trang Quản lý Vật tư & Trang bị của Đội */}
+          {isApproved && (
+            <Section>
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: "/(pages)/team-inventory",
+                    params: { teamId: team.id, teamName: team.teamName },
+                  })
+                }
+                className="flex-row items-center justify-between py-1 active:opacity-75"
+              >
+                <View className="flex-row items-center flex-1 mr-3 gap-3">
+                    <Ionicons
+                      name="cube-outline"
+                      size={20}
+                      color={theme.colors.primary}
+                    />
+                  <View className="flex-1">
+                    <Text className="text-sm font-bold text-text">
+                      Vật tư & Trang bị của đội
+                    </Text>
+                  </View>
+                </View>
+
+  
+                  <Ionicons
+                    name="chevron-forward"
+                    size={18}
+                    color={theme.colors.textMuted}
+                  />
+              </Pressable>
+            </Section>
+          )}
+
+          {/* 6. Danh sách Thành viên */}
           <Section
             title="Thành viên đội"
             headerRight={
@@ -427,9 +479,9 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
             )}
           </Section>
 
-          {/* 6. Nút Hủy yêu cầu / Giải tán đội */}
+          {/* 7. Nút Hủy yêu cầu / Giải tán đội */}
           {isLeader && (
-            <View style={{ paddingHorizontal: Spacing.screenHorizontal}}>
+            <View style={{ paddingHorizontal: Spacing.screenHorizontal }}>
               <Button
                 title={isPending ? "Hủy yêu cầu tạo đội" : "Giải tán đội cứu hộ"}
                 variant="outline"
