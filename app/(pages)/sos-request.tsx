@@ -10,11 +10,15 @@ import LocationSuggestionList from "@/components/sos/LocationSuggestionList";
 import ReliefSupplySelector from "@/components/sos/ReliefSupplySelector";
 import { hasPendingSelfSOSRequest } from "@/database/sos-request.repository";
 import { ApiError } from "@/services/api";
-import { searchLocationIQAutocomplete } from "@/services/dispatch.service";
+import {
+  geocodeAddress,
+  searchGoongAutocomplete,
+} from "@/services/dispatch.service";
 import { submitSOSRequest } from "@/services/sos-sync.service";
 import type { RootState } from "@/store";
-import type { LocationIQSuggestion, SOSFormValues } from "@/types/sos";
+import type { GoongPrediction, SOSFormValues } from "@/types/sos";
 import { sosRequestSchema } from "@/validations/sosValidation";
+import * as Location from "expo-location";
 import { Ionicons } from "@expo/vector-icons";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -25,7 +29,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   Text,
   View,
 } from "react-native";
@@ -49,10 +52,14 @@ export default function SOSRequestScreen() {
   const [hasPendingSelf, setHasPendingSelf] = useState(false);
   const queryClient = useQueryClient();
 
-  // Search Address LocationIQ states
+  // Search Address Goong states
   const [searchQuery, setSearchQuery] = useState("");
-  const [suggestions, setSuggestions] = useState<LocationIQSuggestion[]>([]);
+  const [suggestions, setSuggestions] = useState<GoongPrediction[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [selectedLocationCoords, setSelectedLocationCoords] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const skipSearchRef = useRef(false);
@@ -70,8 +77,8 @@ export default function SOSRequestScreen() {
   useEffect(() => {
     const checkPendingSelf = async () => {
       try {
-        const hasPending = await hasPendingSelfSOSRequest();
-        setHasPendingSelf(hasPending);
+        // const hasPending = await hasPendingSelfSOSRequest();
+        // setHasPendingSelf(hasPending);
       } catch (err) {
         console.error("Lỗi kiểm tra yêu cầu cứu hộ tự thân:", err);
       }
@@ -105,10 +112,10 @@ export default function SOSRequestScreen() {
     }
   }, [userPhone, setValue]);
 
-  // Cập nhật tọa độ khi dùng chế độ GPS
+  // Cập nhật tọa độ từ GPS thiết bị khi dùng chế độ GPS (không gọi API bên ngoài)
   useEffect(() => {
     if (locationMode === "CURRENT_GPS") {
-      if (isRealLocation && gpsCoords?.latitude) {
+      if (isRealLocation && gpsCoords?.latitude && gpsCoords?.longitude) {
         setValue("latitude", gpsCoords.latitude);
         setValue("longitude", gpsCoords.longitude);
         setValue("locationAddress", "Vị trí GPS hiện tại của thiết bị");
@@ -118,9 +125,15 @@ export default function SOSRequestScreen() {
         setValue("locationAddress", "");
       }
     }
-  }, [locationMode, isRealLocation, gpsCoords?.latitude, gpsCoords?.longitude, setValue]);
+  }, [
+    locationMode,
+    isRealLocation,
+    gpsCoords?.latitude,
+    gpsCoords?.longitude,
+    setValue,
+  ]);
 
-  // Debounce (400ms) gọi API LocationIQ Autocomplete khi gõ từ khóa kèm AbortController
+  // Debounce (400ms) gọi API Goong Autocomplete khi gõ từ khóa kèm AbortController
   useEffect(() => {
     if (locationMode !== "MANUAL_SEARCH") return;
 
@@ -151,8 +164,14 @@ export default function SOSRequestScreen() {
       abortControllerRef.current = controller;
 
       try {
-        const results = await searchLocationIQAutocomplete(
+        const userLoc =
+          gpsCoords?.latitude && gpsCoords?.longitude
+            ? { latitude: gpsCoords.latitude, longitude: gpsCoords.longitude }
+            : undefined;
+
+        const results = await searchGoongAutocomplete(
           trimmedQuery,
+          userLoc,
           controller.signal,
         );
         if (isCurrent && !controller.signal.aborted) {
@@ -164,7 +183,7 @@ export default function SOSRequestScreen() {
           !controller.signal.aborted &&
           err?.name !== "CanceledError"
         ) {
-          console.error("Lỗi tìm kiếm gợi ý địa chỉ:", err);
+          console.error("Lỗi tìm kiếm gợi ý địa chỉ Goong:", err);
         }
       } finally {
         if (isCurrent && !controller.signal.aborted) {
@@ -182,7 +201,7 @@ export default function SOSRequestScreen() {
         abortControllerRef.current.abort();
       }
     };
-  }, [searchQuery, locationMode]);
+  }, [searchQuery, locationMode, gpsCoords?.latitude, gpsCoords?.longitude]);
 
   const toggleSupply = useCallback((supply: string) => {
     setSelectedSupplies((prev) =>
@@ -196,26 +215,66 @@ export default function SOSRequestScreen() {
     setSelectedSupplies([]);
   }, []);
 
-  // Xử lý khi chọn một địa chỉ gợi ý từ LocationIQ
-  const handleSelectSuggestion = useCallback((suggestion: LocationIQSuggestion) => {
-    const lat = parseFloat(suggestion.lat);
-    const lon = parseFloat(suggestion.lon);
+  // Xử lý khi chọn một địa chỉ gợi ý từ Goong: gọi Geocode API để lấy tọa độ GPS chính xác
+  const handleSelectSuggestion = useCallback(
+    async (suggestion: GoongPrediction) => {
+      setIsSearching(true);
+      try {
+        // 1. Gọi Goong Geocode API bằng địa chỉ gợi ý
+        const geocodeResult = await geocodeAddress(suggestion.description);
+        let lat: number | null = null;
+        let lng: number | null = null;
+        let resolvedAddress = suggestion.description;
 
-    if (!isNaN(lat) && !isNaN(lon)) {
-      setValue("latitude", lat);
-      setValue("longitude", lon);
-      setValue("locationAddress", suggestion.display_name);
-      setSuggestions([]);
-      skipSearchRef.current = true;
-      setSearchQuery(suggestion.display_name);
-    } else {
-      Toast.show({
-        type: "error",
-        text1: "Lỗi địa chỉ",
-        text2: "Không thể xác định tọa độ từ địa chỉ đã chọn.",
-      });
-    }
-  }, [setValue]);
+        if (geocodeResult && geocodeResult.geometry?.location) {
+          lat = geocodeResult.geometry.location.lat;
+          lng = geocodeResult.geometry.location.lng;
+          resolvedAddress =
+            geocodeResult.formatted_address || suggestion.description;
+        } else {
+          // Fallback expo-location geocoder nếu Goong geocode không có kết quả
+          const [expoResult] = await Location.geocodeAsync(
+            suggestion.description,
+          );
+          if (expoResult) {
+            lat = expoResult.latitude;
+            lng = expoResult.longitude;
+          }
+        }
+
+        if (lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng)) {
+          setValue("latitude", lat);
+          setValue("longitude", lng);
+          setValue("locationAddress", resolvedAddress);
+          setSelectedLocationCoords({ lat, lng });
+          setSuggestions([]);
+          skipSearchRef.current = true;
+          setSearchQuery(resolvedAddress);
+          Toast.show({
+            type: "success",
+            text1: "Đã xác định vị trí",
+            text2: resolvedAddress,
+          });
+        } else {
+          Toast.show({
+            type: "error",
+            text1: "Lỗi địa chỉ",
+            text2: "Không thể xác định tọa độ từ địa chỉ đã chọn.",
+          });
+        }
+      } catch (err) {
+        console.error("Lỗi lấy tọa độ từ địa chỉ Goong:", err);
+        Toast.show({
+          type: "error",
+          text1: "Lỗi định vị",
+          text2: "Không thể lấy tọa độ của địa chỉ này.",
+        });
+      } finally {
+        setIsSearching(false);
+      }
+    },
+    [setValue],
+  );
 
   // Xử lý khi validation thất bại (chưa có tọa độ)
   const onInvalid = useCallback((formErrors: any) => {
@@ -466,6 +525,7 @@ export default function SOSRequestScreen() {
               setLocationMode(mode);
               if (mode === "CURRENT_GPS") {
                 setSuggestions([]);
+                setSelectedLocationCoords(null);
               }
             }}
           />
@@ -480,7 +540,9 @@ export default function SOSRequestScreen() {
             </View>
           )}
 
-          {/* Tab 2: Manual LocationIQ Search */}
+
+
+          {/* Tab 2: Manual Goong Search */}
           {locationMode === "MANUAL_SEARCH" && (
             <View className="mt-4">
               <SearchBar
@@ -489,18 +551,36 @@ export default function SOSRequestScreen() {
                 onClear={() => {
                   setSearchQuery("");
                   setSuggestions([]);
+                  setSelectedLocationCoords(null);
                   setValue("latitude", 0);
                   setValue("longitude", 0);
+                  setValue("locationAddress", "");
                 }}
                 placeholder="Nhập tên đường, phường/xã, quận/huyện..."
                 isLoading={isSearching}
               />
 
-              {/* Danh sách gợi ý từ LocationIQ */}
+              {/* Danh sách gợi ý từ Goong */}
               <LocationSuggestionList
                 suggestions={suggestions}
                 onSelectSuggestion={handleSelectSuggestion}
               />
+
+              {/* Thông tin tọa độ sau khi chọn địa chỉ qua Goong */}
+              {selectedLocationCoords && (
+                <View className="mt-2.5 flex-row items-center rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+                  <Ionicons name="checkmark-circle" size={16} color="#059669" />
+                  <View className="ml-2 flex-1">
+                    <Text className="text-xs font-bold text-emerald-800 dark:text-emerald-200">
+                      Đã xác định tọa độ từ Goong:
+                    </Text>
+                    <Text className="text-[11px] text-emerald-700 dark:text-emerald-300">
+                      Tọa độ: {selectedLocationCoords.lat.toFixed(5)},{" "}
+                      {selectedLocationCoords.lng.toFixed(5)}
+                    </Text>
+                  </View>
+                </View>
+              )}
             </View>
           )}
         </View>
@@ -547,9 +627,7 @@ export default function SOSRequestScreen() {
           />
           <Text className="ml-2 flex-1 text-xs leading-4 text-red-800 dark:text-red-200">
             Vui lòng giữ liên lạc qua số điện thoại trên để đội cứu trợ xác nhận
-            vị trí và hỗ trợ bạn tốt nhất. Trường hợp mất kết nối Internet, người
-            dùng đã đăng nhập có thể gửi tin nhắn SMS cứu hộ khẩn cấp tới tổng
-            đài 0382452672.
+            vị trí và hỗ trợ bạn tốt nhất.
           </Text>
         </View>
 

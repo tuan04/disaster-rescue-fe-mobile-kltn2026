@@ -23,14 +23,42 @@ export interface UserProfileResponse {
   volunteerProfile?: VolunteerProfileResponse | null;
 }
 
+export interface AvatarFile {
+  uri: string;
+  name?: string;
+  type?: string;
+  size?: number;
+}
+
+export interface UpdateMyProfileRequest {
+  fullName?: string;
+  sex?: Sex | null;
+  birthDate?: string | null;
+  avatar?: AvatarFile | null;
+}
+
+export interface ChangePasswordRequest {
+  oldPassword: string;
+  newPassword: string;
+  confirmNewPassword: string;
+}
+
+export interface RescuerCccdFile {
+  uri: string;
+  name?: string;
+  type?: string;
+  size?: number;
+}
+
 export interface UpgradeRescuerRequest {
   id: string;
-  CCCD: string;
+  file?: RescuerCccdFile;
+  CCCD?: string;
 }
 
 export interface UpgradeRescuerFormValues {
   id: string;
-  CCCD: string;
+  CCCD?: string;
 }
 
 export interface UserListResponse {

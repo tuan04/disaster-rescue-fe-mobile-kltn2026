@@ -1,10 +1,13 @@
 import { websocketService } from "@/services/socket";
 import type { AppDispatch, RootState } from "@/store";
 import { addNotification } from "@/store/notificationSlice";
+import type { NotificationSocketMessage } from "@/types/notification";
 import { handleTeamSocketNotification } from "@/hooks/handlers/teamNotificationHandler";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { useEffect } from "react";
+import { Alert } from "react-native";
+import Toast from "react-native-toast-message";
 import { useDispatch, useSelector } from "react-redux";
 
 export function useNotificationSocket() {
@@ -12,6 +15,8 @@ export function useNotificationSocket() {
   const queryClient = useQueryClient();
 
   const user = useSelector((state: RootState) => state.auth?.user);
+
+
 
   // Lấy danh sách thông báo, số lượng chưa đọc, cảnh báo hiện tại và trạng thái kết nối từ notificationSlice
   const { notifications, unreadCount, currentAlert } = useSelector(
@@ -24,7 +29,7 @@ export function useNotificationSocket() {
 
   useEffect(() => {
     const handleIncomingNotification = async (
-      message: any,
+      message: NotificationSocketMessage,
       sourceTopic: string,
     ) => {
       if (__DEV__) {
@@ -33,6 +38,17 @@ export function useNotificationSocket() {
           message?.title,
         );
       }
+
+      dispatch(addNotification(message));
+      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+
+      Toast.show({
+        type: message.type === "SOS_ALERT" ? "warning" : "info",
+        text1: message.title || "Thông báo mới",
+        text2: message.content,
+        position: "top",
+        visibilityTime: 6000,
+      });
 
       try {
         await Haptics.notificationAsync(
@@ -52,29 +68,31 @@ export function useNotificationSocket() {
 
     const unsubs: (() => void)[] = [];
 
-    if (user?.id) {
+    if (user?.teamId) {
       unsubs.push(
-        websocketService.subscribe(
-          `/topic/notifications/${user.id}`,
-          (message) =>
-            handleIncomingNotification(
+        websocketService.subscribe<NotificationSocketMessage>(
+          `/topic/notifications/${user.teamId}`,
+          (message) => {
+            void handleIncomingNotification(
               message,
-              `/topic/notifications/${user.id}`,
-            ),
+              `/topic/notifications/${user.teamId}`,
+            );
+          },
         ),
       );
     }
 
     unsubs.push(
-      websocketService.subscribe("/topic/sos-alerts", (message) =>
-        handleIncomingNotification(message, "/topic/sos-alerts"),
+      websocketService.subscribe<NotificationSocketMessage>(
+        "/topic/sos-alerts",
+        (message) => handleIncomingNotification(message, "/topic/sos-alerts"),
       ),
     );
 
     return () => {
       unsubs.forEach((unsub) => unsub());
     };
-  }, [dispatch, queryClient, user?.id]);
+  }, [dispatch, queryClient, user?.teamId, user?.id]);
 
   // Trả về các giá trị cần thiết cho các component giao diện sử dụng
   return {

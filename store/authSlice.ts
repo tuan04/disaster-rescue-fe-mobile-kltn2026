@@ -24,6 +24,9 @@ const authSlice = createSlice({
     },
     setProfile: (state, action: PayloadAction<UserProfileResponse>) => {
       state.profile = action.payload;
+      if (state.user) {
+        state.user.fullName = action.payload.fullName;
+      }
     },
     logout: (state) => {
       state.user = null;

@@ -1,5 +1,6 @@
 import type {
-  LocationIQSuggestion,
+  GoongGeocodeResult,
+  GoongPrediction,
   SOSRequestPayload,
   SOSResponse,
 } from "@/types/sos";
@@ -8,11 +9,16 @@ import { post } from "./api";
 import { ApiResponse } from "@/types/response";
 import * as Location from "expo-location";
 
-
 import {
   CreateHazardReportPayload,
   MapPointDetailRes,
 } from "../types/map";
+
+const getGoongApiKey = (): string => {
+  return (
+    process.env.EXPO_PUBLIC_GOONG_API_KEY || ""
+  );
+};
 
 /**
  * Gửi yêu cầu cứu hộ khẩn cấp SOS tới backend Dispatch Service
@@ -25,56 +31,104 @@ export const createSOSRequest = async (
 };
 
 /**
- * Tìm kiếm gợi ý địa chỉ qua LocationIQ Autocomplete (Việt Nam)
- * Endpoint: https://api.locationiq.com/v1/autocomplete
+ * Tìm kiếm gợi ý địa chỉ qua Goong Place Autocomplete API v2
+ * Endpoint: https://rsapi.goong.io/v2/place/autocomplete
  */
-export const searchLocationIQAutocomplete = async (
+export const searchGoongAutocomplete = async (
   query: string,
+  location?: { latitude: number; longitude: number },
   signal?: AbortSignal,
-): Promise<LocationIQSuggestion[]> => {
+): Promise<GoongPrediction[]> => {
   if (!query || query.trim().length < 2) {
     return [];
   }
 
-  const locationUrl = process.env.EXPO_PUBLIC_LOCATION_URL;
-  if (!locationUrl) {
-    console.warn("EXPO_PUBLIC_LOCATION_URL chưa được cấu hình trong .env");
+  const apiKey = getGoongApiKey();
+  if (!apiKey) {
+    console.warn("Goong API Key chưa được cấu hình");
     return [];
   }
 
   try {
-    const response = await axios.get<LocationIQSuggestion[]>(locationUrl, {
-      params: {
-        q: query.trim(),
-        countrycodes: "vn",
-        format: "json",
-        limit: 10,
-      },
+    const params: Record<string, any> = {
+      input: query.trim(),
+      api_key: apiKey,
+      has_deprecated_administrative_unit: "true",
+    };
+
+    if (location && location.latitude && location.longitude) {
+      params.location = `${location.latitude},${location.longitude}`;
+    }
+
+    const response = await axios.get<{
+      predictions: GoongPrediction[];
+      status: string;
+    }>("https://rsapi.goong.io/v2/place/autocomplete", {
+      params,
       signal,
       timeout: 8000,
     });
 
-    return response.data || [];
+    if (response.data && Array.isArray(response.data.predictions)) {
+      return response.data.predictions;
+    }
+    return [];
   } catch (error) {
     if (axios.isCancel(error) || (error as any)?.name === "CanceledError") {
       return [];
     }
-    if (axios.isAxiosError(error)) {
-      if (error.response?.status === 404) {
-        // LocationIQ trả về 404 khi không tìm thấy kết quả phù hợp
-        return [];
-      }
-      console.warn("LocationIQ Autocomplete warning:", error.message);
-    } else {
-      console.error("LocationIQ Autocomplete error:", error);
-    }
+    console.warn("Goong Autocomplete error:", error);
     return [];
   }
 };
 
 /**
- * Lấy địa chỉ chi tiết từ tọa độ GPS thông qua LocationIQ Reverse Geocoding API
+ * Lấy địa chỉ chi tiết và tọa độ GPS từ địa chỉ thông qua Goong Geocode API v2
+ * Endpoint: https://rsapi.goong.io/v2/geocode?address={address}&api_key={api_key}
+ */
+export const geocodeAddress = async (
+  address: string,
+): Promise<GoongGeocodeResult | null> => {
+  if (!address || !address.trim()) {
+    return null;
+  }
+
+  const apiKey = getGoongApiKey();
+  if (!apiKey) {
+    console.warn("Goong API Key chưa được cấu hình");
+    return null;
+  }
+
+  try {
+    const response = await axios.get<{
+      results: GoongGeocodeResult[];
+      status: string;
+    }>("https://rsapi.goong.io/v2/geocode", {
+      params: {
+        address: address.trim(),
+        api_key: apiKey,
+      },
+      timeout: 8000,
+    });
+
+    if (
+      response.data &&
+      Array.isArray(response.data.results) &&
+      response.data.results.length > 0
+    ) {
+      return response.data.results[0];
+    }
+    return null;
+  } catch (error) {
+    console.warn("Goong Geocode error:", error);
+    return null;
+  }
+};
+
+/**
+ * Lấy địa chỉ chi tiết từ tọa độ GPS thông qua Goong Geocode API v2 (Reverse Geocoding)
  * (fallback qua expo-location nếu gặp lỗi)
+ * Endpoint: https://rsapi.goong.io/v2/geocode?latlng={lat},{lng}&api_key={api_key}
  */
 export const reverseGeocode = async (
   latitude: number,
@@ -84,18 +138,35 @@ export const reverseGeocode = async (
     return "";
   }
 
-  // 1. Thử gọi LocationIQ Reverse Geocoding
-  try {
-    const key = process.env.EXPO_PUBLIC_LOCATION_KEY;
-    const response = await axios.get(
-      `https://us1.locationiq.com/v1/reverse?key=${key}&lat=${latitude}&lon=${longitude}&format=json`,
-      { timeout: 7000 },
-    );
-    if (response.data?.display_name) {
-      return response.data.display_name;
+  const apiKey = getGoongApiKey();
+
+  // 1. Thử gọi Goong Reverse Geocoding API v2 (với param latlng)
+  if (apiKey) {
+    try {
+      const response = await axios.get<{
+        results: GoongGeocodeResult[];
+        status: string;
+      }>("https://rsapi.goong.io/v2/geocode", {
+        params: {
+          latlng: `${latitude},${longitude}`,
+          api_key: apiKey,
+        },
+        timeout: 7000,
+      });
+
+      if (
+        response.data &&
+        Array.isArray(response.data.results) &&
+        response.data.results.length > 0
+      ) {
+        const first = response.data.results[0];
+        if (first.formatted_address) {
+          return first.formatted_address;
+        }
+      }
+    } catch (error) {
+      console.warn("Goong Reverse Geocoding error:", error);
     }
-  } catch (error) {
-    console.warn("LocationIQ Reverse Geocoding error:", error);
   }
 
   // 2. Dự phòng qua expo-location native geocoder
@@ -122,6 +193,9 @@ export const reverseGeocode = async (
   // 3. Fallback cuối cùng
   return `Vị trí tọa độ: ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
 };
+
+// Alias tương thích ngược
+export const searchLocationIQAutocomplete = searchGoongAutocomplete;
 
 export const createHazardReports = async (
   payload: CreateHazardReportPayload | FormData,

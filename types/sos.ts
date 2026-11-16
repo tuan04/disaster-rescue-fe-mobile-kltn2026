@@ -24,24 +24,49 @@ export interface SOSFormValues {
   locationAddress?: string;
 }
 
-export interface LocationIQSuggestion {
+export interface GoongPrediction {
   place_id: string;
-  osm_id?: string;
-  osm_type?: string;
-  lat: string;
-  lon: string;
-  display_name: string;
-  display_place?: string;
-  display_address?: string;
-  address?: {
-    name?: string;
-    house_number?: string;
-    road?: string;
-    suburb?: string;
-    city?: string;
-    county?: string;
-    state?: string;
-    postcode?: string;
-    country?: string;
+  description: string;
+  structured_formatting?: {
+    main_text?: string;
+    secondary_text?: string;
   };
+  plus_code?: {
+    compound_code?: string;
+    global_code?: string;
+  };
+  compound?: {
+    commune?: string;
+    district?: string;
+    province?: string;
+  };
+  has_children?: boolean;
+  types?: string[];
+  deprecated_description?: string;
+}
+
+export interface GoongGeocodeLocation {
+  lat: number;
+  lng: number;
+}
+
+export interface GoongGeocodeResult {
+  place_id: string;
+  formatted_address: string;
+  geometry: {
+    location: GoongGeocodeLocation;
+    boundary?: any;
+  };
+  plus_code?: {
+    compound_code?: string;
+    global_code?: string;
+  };
+  compound?: {
+    commune?: string;
+    district?: string;
+    province?: string;
+  };
+  name?: string;
+  address?: string;
+  types?: string[];
 }

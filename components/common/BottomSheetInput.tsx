@@ -185,7 +185,7 @@ const BottomSheetInput = forwardRef<any, BottomSheetInputProps>(
             </Pressable>
           ) : null}
 
-          {isPassword && (
+          {isPassword && !rightElement && (
             <Pressable
               onPress={() => setShowPassword((prev) => !prev)}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
