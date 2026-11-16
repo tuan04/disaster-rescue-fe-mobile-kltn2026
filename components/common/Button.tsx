@@ -6,6 +6,7 @@ import {
   type PressableProps,
   type StyleProp,
   Text,
+  type TextStyle,
   View,
   type ViewStyle,
 } from "react-native";
@@ -16,19 +17,25 @@ export type ButtonVariant =
   | "outline"
   | "ghost"
   | "danger"
-  | "success";
+  | "success"
+  | "warning"
+  | "neutral";
+
+export type ButtonSize = "sm" | "md";
 
 export type ButtonProps = {
   title: string;
   loading?: boolean;
   disabled?: boolean;
   variant?: ButtonVariant;
+  size?: ButtonSize;
   className?: string;
   labelClassName?: string;
   icon?:
     | React.ReactNode
     | ((props: { size: number; color: string }) => React.ReactNode);
   style?: StyleProp<ViewStyle>;
+  textStyle?: StyleProp<TextStyle>;
 } & Omit<PressableProps, "children" | "style">;
 
 const variantClasses: Record<
@@ -65,6 +72,32 @@ const variantClasses: Record<
     text: "text-white",
     iconColorKey: "white",
   },
+  warning: {
+    button: "bg-warning border-transparent",
+    text: "text-white",
+    iconColorKey: "white",
+  },
+  neutral: {
+    button: "bg-surface border border-border",
+    text: "text-text-muted",
+    iconColorKey: "primary",
+  },
+};
+
+const sizeClasses: Record<
+  ButtonSize,
+  { button: string; text: string; iconSize: number }
+> = {
+  sm: {
+    button: "min-h-[36px] px-3 py-1.5",
+    text: "text-xs",
+    iconSize: 15,
+  },
+  md: {
+    button: "min-h-[48px] px-4 py-2.5",
+    text: "text-base",
+    iconSize: 18,
+  },
 };
 
 export default function Button({
@@ -72,19 +105,22 @@ export default function Button({
   loading = false,
   disabled = false,
   variant = "primary",
+  size = "md",
   icon,
   className = "",
   labelClassName = "",
   onPress,
   style,
+  textStyle,
   ...pressableProps
 }: ButtonProps) {
   const theme = useAppTheme();
   const config = variantClasses[variant] || variantClasses.primary;
+  const sizeConfig = sizeClasses[size] || sizeClasses.md;
   const isMuted = disabled && !loading;
 
   const iconColor = isMuted
-    ? variant === "outline" || variant === "ghost"
+    ? variant === "outline" || variant === "ghost" || variant === "neutral"
       ? theme.colors.outline
       : "#ffffffb3"
     : config.iconColorKey === "white"
@@ -96,7 +132,7 @@ export default function Button({
     if (typeof icon === "function") {
       return (
         <View className="mr-2 items-center justify-center">
-          {icon({ size: 18, color: iconColor })}
+          {icon({ size: sizeConfig.iconSize, color: iconColor })}
         </View>
       );
     }
@@ -112,12 +148,14 @@ export default function Button({
         color:
           disabled || loading
             ? "transparent"
-            : variant === "outline" || variant === "ghost"
+            : variant === "outline" || variant === "ghost" || variant === "neutral"
               ? theme.colors.primary + "26"
               : "rgba(255, 255, 255, 0.35)",
         foreground: true,
       }}
-      className={`flex-row items-center justify-center rounded-xl min-h-[48px] px-4 py-2.5 overflow-hidden active:scale-[0.99] ${
+      className={`flex-row items-center justify-center rounded-xl overflow-hidden active:scale-[0.99] ${
+        sizeConfig.button
+      } ${
         config.button
       } ${
         isMuted
@@ -136,9 +174,10 @@ export default function Button({
         renderIcon()
       )}
       <Text
-        className={`text-base font-bold ${config.text} ${
+        style={textStyle}
+        className={`font-bold ${sizeConfig.text} ${config.text} ${
           isMuted
-            ? variant === "outline" || variant === "ghost"
+            ? variant === "outline" || variant === "ghost" || variant === "neutral"
               ? "text-slate-400 dark:text-slate-500"
               : "text-white/80"
             : ""

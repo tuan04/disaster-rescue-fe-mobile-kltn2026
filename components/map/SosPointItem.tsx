@@ -1,5 +1,9 @@
-import EmergencyLevelBadge from "@/components/common/EmergencyLevelBadge";
-import { rescueStatusLabel } from "@/constants/mapPointLables";
+import Badge from "@/components/common/Badge";
+import {
+  emergencyLevelLabel,
+  emergencyLevelVariant,
+  rescueStatusLabel,
+} from "@/constants/mapPointLables";
 import { useAppTheme } from "@/constants/theme";
 import { formatDistance } from "@/helpers/route";
 import type { EmergencyLevel, RequestStatus, SosMapPointRes } from "@/types/map";
@@ -109,8 +113,16 @@ export default function SosPointItem({
         </View>
 
         {/* Priority Badge */}
-        <EmergencyLevelBadge
-          level={(item.priority as EmergencyLevel) || "MEDIUM"}
+        <Badge
+          variant={
+            emergencyLevelVariant[(item.priority as EmergencyLevel) || "MEDIUM"] ||
+            "warning"
+          }
+          label={
+            emergencyLevelLabel[(item.priority as EmergencyLevel) || "MEDIUM"] ||
+            item.priority
+          }
+          size="sm"
         />
       </View>
 

@@ -49,6 +49,21 @@ const TYPE_CONFIGS: Record<string, TypeVisualConfig> = {
     badgeLabel: "Kho cứu trợ",
     badgeClass: "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800",
   },
+  TEAM_INVENTORY_ALLOCATED: {
+    iconName: "cube",
+    iconColor: "#7c3aed", // Tím
+    iconBg: "bg-purple-500/10 border-purple-500/20",
+    badgeLabel: "Cấp phát vật tư",
+    badgeClass: "bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 border-purple-200 dark:border-purple-800",
+  },
+};
+
+const TEAM_CONFIG: TypeVisualConfig = {
+  iconName: "people",
+  iconColor: "#2563eb", // Xanh dương đậm
+  iconBg: "bg-blue-500/10 border-blue-500/20",
+  badgeLabel: "Đội cứu hộ",
+  badgeClass: "bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 border-blue-200 dark:border-blue-800",
 };
 
 const DEFAULT_CONFIG: TypeVisualConfig = {
@@ -71,7 +86,10 @@ export default function NotificationItem({
   onPress,
 }: NotificationItemProps) {
   const { id, type, referenceId, content, isRead, createdAt } = notification;
-  const config = TYPE_CONFIGS[type] || DEFAULT_CONFIG;
+  const typeUpper = (type || "").toUpperCase();
+  const config =
+    TYPE_CONFIGS[type] ||
+    (typeUpper.startsWith("TEAM_") ? TEAM_CONFIG : DEFAULT_CONFIG);
 
   const handlePress = () => {
     if (onPress) {
@@ -79,7 +97,6 @@ export default function NotificationItem({
       return;
     }
 
-    const typeUpper = (type || "").toUpperCase();
     const refId = referenceId;
 
     if (typeUpper.includes("SOS") || typeUpper.includes("RESCUE")) {
@@ -87,6 +104,15 @@ export default function NotificationItem({
         pathname: "/(pages)/sos-point",
         params: refId ? { pointId: refId } : undefined,
       });
+    } else if (typeUpper === "TEAM_INVITED" || typeUpper === "TEAM_JOIN_REQUESTED") {
+      router.push("/(pages)/team-invitations");
+    } else if (typeUpper === "TEAM_INVENTORY_ALLOCATED") {
+      router.push({
+        pathname: "/(pages)/team-inventory",
+        params: refId ? { teamId: refId } : undefined,
+      });
+    } else if (typeUpper.startsWith("TEAM_")) {
+      router.push("/(pages)/rescue-team");
     } else if (typeUpper.includes("HAZARD")) {
       router.push({
         pathname: "/(pages)/hazard-point",

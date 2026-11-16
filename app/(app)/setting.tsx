@@ -1,15 +1,19 @@
 import Button from "@/components/common/Button";
 import ScreenContainer from "@/components/common/ScreenContainer";
+import ChangePasswordModal from "@/components/settings/ChangePasswordModal";
 import SettingItem from "@/components/settings/SettingItem";
 import SettingSection from "@/components/settings/SettingSection";
 import UpgradeRescuerModal from "@/components/settings/UpgradeRescuerModal";
-import { ColorTokens } from "@/constants/theme";
+import UserProfileModal from "@/components/settings/UserProfileModal";
+import { ColorTokens, useTheme } from "@/constants/theme";
 import { clearTokens, getAccessToken, getRefreshToken } from "@/helpers/secureStore";
+import { useMyProfileQuery } from "@/hooks/queries/useUserQueries";
 import { logoutAccount } from "@/services/auth.service";
 import type { RootState } from "@/store";
 import { logout } from "@/store/authSlice";
 import { Ionicons } from "@expo/vector-icons";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
@@ -19,7 +23,6 @@ import {
   useColorScheme,
   View,
 } from "react-native";
-import { useTheme } from "@/constants/theme";
 import { useDispatch, useSelector } from "react-redux";
 
 export default function Setting() {
@@ -32,14 +35,19 @@ export default function Setting() {
     (state: RootState) => state.auth.isAuthenticated,
   );
 
-  // State userRole (lấy theo user đăng nhập hoặc mặc định "CITIZEN")
-  const userRole = user?.role || "CITIZEN";
+  // Fetch profile via React Query nếu đã đăng nhập
+  const { data: profile } = useMyProfileQuery(isAuthenticated);
+
+  // State userRole (lấy theo profile / user đăng nhập hoặc mặc định "CITIZEN")
+  const userRole = profile?.role || user?.role || "CITIZEN";
 
   // State quản lý thông báo và chế độ giao diện
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [isDarkMode, setIsDarkMode] = useState(systemColorScheme === "dark");
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const upgradeSheetRef = useRef<BottomSheetModal>(null);
+  const profileSheetRef = useRef<BottomSheetModal>(null);
+  const changePasswordSheetRef = useRef<BottomSheetModal>(null);
 
   const handleLogout = async () => {
     try {
@@ -80,6 +88,36 @@ export default function Setting() {
     upgradeSheetRef.current?.present();
   };
 
+  const handleOpenProfileModal = () => {
+    if (!isAuthenticated) {
+      Alert.alert(
+        "Yêu cầu đăng nhập",
+        "Vui lòng đăng nhập để xem và chỉnh sửa thông tin cá nhân.",
+        [
+          { text: "Hủy", style: "cancel" },
+          { text: "Đăng nhập", onPress: () => router.push("/(auth)/login") },
+        ],
+      );
+      return;
+    }
+    profileSheetRef.current?.present();
+  };
+
+  const handleOpenChangePasswordModal = () => {
+    if (!isAuthenticated) {
+      Alert.alert(
+        "Yêu cầu đăng nhập",
+        "Vui lòng đăng nhập để thực hiện đổi mật khẩu.",
+        [
+          { text: "Hủy", style: "cancel" },
+          { text: "Đăng nhập", onPress: () => router.push("/(auth)/login") },
+        ],
+      );
+      return;
+    }
+    changePasswordSheetRef.current?.present();
+  };
+
   return (
     <ScreenContainer scrollable={true} className="flex-1">
       {/* Header Title */}
@@ -92,27 +130,40 @@ export default function Setting() {
         </Text>
       </View>
 
-      {/* User Info Card (nếu đã đăng nhập) */}
+      {/* User Info Card (nếu đã đăng nhập) - Chạm vào để mở Profile Modal */}
       {isAuthenticated && (
-        <View className="mb-5 p-4 bg-surface rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm flex-row items-center">
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={handleOpenProfileModal}
+          className="mb-5 p-4 bg-surface rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm flex-row items-center"
+        >
           <View
-            className="w-12 h-12 rounded-full items-center justify-center mr-3.5"
+            className="w-12 h-12 rounded-full items-center justify-center mr-3.5 overflow-hidden"
             style={{
               backgroundColor: `${theme.colors.primary || ColorTokens.light.primary}18`,
             }}
           >
-            <Ionicons
-              name="person"
-              size={24}
-              color={theme.colors.primary || ColorTokens.light.primary}
-            />
+            {profile?.avatarUrl ? (
+              <Image
+                source={{ uri: profile.avatarUrl }}
+                style={{ width: "100%", height: "100%" }}
+                contentFit="cover"
+                transition={200}
+              />
+            ) : (
+              <Ionicons
+                name="person"
+                size={24}
+                color={theme.colors.primary || ColorTokens.light.primary}
+              />
+            )}
           </View>
           <View className="flex-1">
             <Text className="text-base font-bold text-slate-800 dark:text-slate-100">
-              {user?.fullName || "Người dùng"}
+              {profile?.fullName || user?.fullName || "Người dùng"}
             </Text>
             <Text className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {user?.phone || "Chưa cập nhật số điện thoại"}
+              {profile?.phone || user?.phone || "Chưa cập nhật số điện thoại"}
             </Text>
             <View className="flex-row items-center mt-1.5">
               <View
@@ -132,7 +183,12 @@ export default function Setting() {
               </View>
             </View>
           </View>
-        </View>
+          <Ionicons
+            name="chevron-forward"
+            size={18}
+            color={theme.colors.textMuted}
+          />
+        </TouchableOpacity>
       )}
 
       {/* SECTION 1: TÀI KHOẢN */}
@@ -141,11 +197,9 @@ export default function Setting() {
           iconName="person-outline"
           iconColor="#3b82f6"
           title="Profile"
-          subtitle="Thông tin cá nhân & liên hệ khẩn cấp"
+          subtitle="Xem & chỉnh sửa thông tin cá nhân"
           type="link"
-          onPress={() => {
-            Alert.alert("Profile", "Chuyển tới màn hình Thông tin cá nhân.");
-          }}
+          onPress={handleOpenProfileModal}
         />
 
         {/* Chỉ render nếu userRole === "CITIZEN" */}
@@ -164,11 +218,10 @@ export default function Setting() {
           iconName="lock-closed-outline"
           iconColor="#6366f1"
           title="Đổi mật khẩu"
+          subtitle="Cập nhật mật khẩu đăng nhập tài khoản"
           type="link"
           isLast={true}
-          onPress={() => {
-            Alert.alert("Đổi mật khẩu", "Chuyển tới màn hình Đổi mật khẩu.");
-          }}
+          onPress={handleOpenChangePasswordModal}
         />
       </SettingSection>
 
@@ -263,6 +316,12 @@ export default function Setting() {
 
       {/* Upgrade Rescuer BottomSheetModal */}
       <UpgradeRescuerModal ref={upgradeSheetRef} />
+
+      {/* User Profile BottomSheetModal */}
+      <UserProfileModal ref={profileSheetRef} />
+
+      {/* Change Password BottomSheetModal */}
+      <ChangePasswordModal ref={changePasswordSheetRef} />
     </ScreenContainer>
   );
 }

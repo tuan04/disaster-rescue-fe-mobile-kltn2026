@@ -2,6 +2,7 @@ import { websocketService } from "@/services/socket";
 import type { AppDispatch, RootState } from "@/store";
 import { addNotification } from "@/store/notificationSlice";
 import type { NotificationSocketMessage } from "@/types/notification";
+import { handleTeamSocketNotification } from "@/hooks/handlers/teamNotificationHandler";
 import { useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { useEffect } from "react";
@@ -21,6 +22,10 @@ export function useNotificationSocket() {
   const { notifications, unreadCount, currentAlert } = useSelector(
     (state: RootState) => state.notification,
   );
+
+  useEffect(() => {
+    void websocketService.connect();
+  }, [user?.id]);
 
   useEffect(() => {
     const handleIncomingNotification = async (
@@ -53,6 +58,12 @@ export function useNotificationSocket() {
         // Bỏ qua lỗi nếu chạy trên nền tảng không hỗ trợ rung
       }
 
+      // 1. Chuyển giao xử lý các sự kiện chuyên biệt của Đội cứu hộ
+      handleTeamSocketNotification(message, queryClient);
+
+      // 2. Cập nhật vào danh sách thông báo chung
+      dispatch(addNotification(message));
+      queryClient.invalidateQueries({ queryKey: ["notifications"] });
     };
 
     const unsubs: (() => void)[] = [];

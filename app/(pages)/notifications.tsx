@@ -183,6 +183,15 @@ export default function NotificationsScreen() {
         pathname: "/(pages)/sos-point",
         params: refId ? { pointId: refId } : undefined,
       });
+    } else if (typeUpper === "TEAM_INVITED" || typeUpper === "TEAM_JOIN_REQUESTED") {
+      router.push("/(pages)/team-invitations");
+    } else if (typeUpper === "TEAM_INVENTORY_ALLOCATED") {
+      router.push({
+        pathname: "/(pages)/team-inventory",
+        params: refId ? { teamId: refId } : undefined,
+      });
+    } else if (typeUpper.startsWith("TEAM_")) {
+      router.push("/(pages)/rescue-team");
     } else if (typeUpper.includes("HAZARD")) {
       router.push({
         pathname: "/(pages)/hazard-point",

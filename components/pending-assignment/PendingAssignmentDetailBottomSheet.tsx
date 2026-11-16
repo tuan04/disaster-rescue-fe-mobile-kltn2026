@@ -1,4 +1,8 @@
-import EmergencyLevelBadge from "@/components/common/EmergencyLevelBadge";
+import Badge from "@/components/common/Badge";
+import {
+  emergencyLevelLabel,
+  emergencyLevelVariant,
+} from "@/constants/mapPointLables";
 import { useAppTheme } from "@/constants/theme";
 import { formatDateTime } from "@/helpers/date";
 import type { MapPointDetailRes } from "@/types/map";
@@ -123,7 +127,11 @@ export const PendingAssignmentDetailBottomSheet = React.forwardRef<
               <Text className="text-xs font-semibold text-textMuted">
                 Mức độ khẩn cấp:
               </Text>
-              <EmergencyLevelBadge level={emergencyLevel} />
+              <Badge
+                variant={emergencyLevelVariant[emergencyLevel] || "warning"}
+                label={emergencyLevelLabel[emergencyLevel] || emergencyLevel}
+                size="sm"
+              />
             </View>
 
             {/* Địa chỉ */}

@@ -19,6 +19,7 @@ module.exports = {
         secondary: "var(--secondary)",
         background: "var(--background)",
         surface: "var(--surface)",
+        border: "var(--border)",
         danger: "var(--danger)",
         success: "var(--success)",
         warning: "var(--warning)",

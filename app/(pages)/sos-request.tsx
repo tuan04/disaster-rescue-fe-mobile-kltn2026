@@ -3,6 +3,9 @@ import FormInput from "@/components/common/FormInput";
 import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import SearchBar from "@/components/common/SearchBar";
+import SegmentedTabs, {
+  type SegmentedTabItem,
+} from "@/components/common/SegmentedTabs";
 import LocationSuggestionList from "@/components/sos/LocationSuggestionList";
 import ReliefSupplySelector from "@/components/sos/ReliefSupplySelector";
 import { hasPendingSelfSOSRequest } from "@/database/sos-request.repository";
@@ -26,7 +29,6 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   Text,
   View,
 } from "react-native";
@@ -35,6 +37,11 @@ import { useSelector } from "react-redux";
 import { sendEmergencySOSviaSMS } from "@/services/sms.service";
 
 type LocationMode = "CURRENT_GPS" | "MANUAL_SEARCH";
+
+const LOCATION_TABS: SegmentedTabItem<LocationMode>[] = [
+  { key: "CURRENT_GPS", label: "Vị trí của tôi (GPS)", icon: "navigate" },
+  { key: "MANUAL_SEARCH", label: "Hỗ trợ người khác", icon: "search" },
+];
 
 export default function SOSRequestScreen() {
   const { user, isAuthenticated } = useSelector((state: RootState) => state.auth);
@@ -505,65 +512,23 @@ export default function SOSRequestScreen() {
             onBackPress={handleBack}
           />
         }
-        style={{
-          paddingHorizontal: 20,
-          paddingTop: 8,
-          paddingBottom: 36,
-        }}
       >
 
         {/* 1. Lựa chọn phương thức xác định vị trí */}
         <View>
           {/* Toggle 2 Tab Options */}
-          <View className="flex-row rounded-xl bg-gray-100 p-1 dark:bg-gray-800">
-            <Pressable
-              onPress={() => {
-                setLocationMode("CURRENT_GPS");
+          <SegmentedTabs
+            tabs={LOCATION_TABS}
+            variant="underline"
+            activeTab={locationMode}
+            onChangeTab={(mode) => {
+              setLocationMode(mode);
+              if (mode === "CURRENT_GPS") {
                 setSuggestions([]);
                 setSelectedLocationCoords(null);
-              }}
-              className={`flex-1 flex-row items-center justify-center rounded-lg py-2.5 ${locationMode === "CURRENT_GPS"
-                ? "bg-red-600"
-                : "bg-transparent"
-                }`}
-            >
-              <Ionicons
-                name="navigate"
-                size={16}
-                color={locationMode === "CURRENT_GPS" ? "#ffffff" : "#64748b"}
-              />
-              <Text
-                className={`ml-1.5 text-xs font-bold ${locationMode === "CURRENT_GPS"
-                  ? "text-white"
-                  : "text-gray-600 dark:text-gray-300"
-                  }`}
-              >
-                Vị trí của tôi (GPS)
-              </Text>
-            </Pressable>
-
-            <Pressable
-              onPress={() => setLocationMode("MANUAL_SEARCH")}
-              className={`flex-1 flex-row items-center justify-center rounded-lg py-2.5 ${locationMode === "MANUAL_SEARCH"
-                ? "bg-red-600"
-                : "bg-transparent"
-                }`}
-            >
-              <Ionicons
-                name="search"
-                size={16}
-                color={locationMode === "MANUAL_SEARCH" ? "#ffffff" : "#64748b"}
-              />
-              <Text
-                className={`ml-1.5 text-xs font-bold ${locationMode === "MANUAL_SEARCH"
-                  ? "text-white"
-                  : "text-gray-600 dark:text-gray-300"
-                  }`}
-              >
-                Hỗ trợ người khác
-              </Text>
-            </Pressable>
-          </View>
+              }
+            }}
+          />
 
           {/* Thông báo nếu đã có ca cứu hộ cho bản thân đang chờ xử lý */}
           {locationMode === "CURRENT_GPS" && hasPendingSelf && (
