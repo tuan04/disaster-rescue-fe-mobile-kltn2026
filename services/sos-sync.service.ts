@@ -4,10 +4,14 @@ import {
   markSOSRequestFailed,
   markSOSRequestSynced,
   markSOSRequestSyncing,
+  updateSOSContent,
   type CreateSOSInput,
   type MySOSRequestEntity,
 } from "@/database/sos-request.repository";
-import { createSOSRequest as createSOSRequestApi } from "@/services/dispatch.service";
+import {
+  createSOSRequest as createSOSRequestApi,
+  updateSOSRequest as updateSOSRequestApi,
+} from "@/services/dispatch.service";
 import {
   checkIsOnline,
   onNetworkStatusChange,
@@ -49,16 +53,30 @@ export async function syncPendingSOSRequests(): Promise<number> {
       try {
         await markSOSRequestSyncing(item.local_id);
 
-        const response = await createSOSRequestApi({
-          reporterPhone: item.reporter_phone,
-          content: item.content,
-          latitude: item.latitude,
-          longitude: item.longitude,
-        });
+        if (item.server_id) {
+          // Ca cứu hộ đã có serverId -> ĐỒNG BỘ CẬP NHẬT (UPDATE)
+          await updateSOSRequestApi({
+            id: item.server_id,
+            reporterPhone: item.reporter_phone,
+            content: item.content,
+            status: item.rescue_status === "SAFE" ? "SAFE" : undefined,
+          });
 
-        const serverId = String(response.data.id);
-        await markSOSRequestSynced(item.local_id, serverId);
-        syncedCount++;
+          await markSOSRequestSynced(item.local_id, item.server_id);
+          syncedCount++;
+        } else {
+          // Ca cứu hộ mới chưa có serverId -> TẠO MỚI (CREATE)
+          const response = await createSOSRequestApi({
+            reporterPhone: item.reporter_phone,
+            content: item.content,
+            latitude: item.latitude,
+            longitude: item.longitude,
+          });
+
+          const serverId = String(response.data.id);
+          await markSOSRequestSynced(item.local_id, serverId);
+          syncedCount++;
+        }
       } catch (err: any) {
         await markSOSRequestFailed(
           item.local_id,
@@ -139,8 +157,87 @@ export async function submitSOSRequest(
   }
 }
 
+export interface UpdateSOSInput {
+  localId: string;
+  serverId?: string | null;
+  reporterPhone?: string;
+  content?: string;
+  status?: "SAFE";
+}
+
+export interface SubmitSOSUpdateResult {
+  success: boolean;
+  mode: "ONLINE" | "OFFLINE" | "OFFLINE_FALLBACK";
+  error?: string;
+}
+
 /**
- * 3. Khởi tạo cơ chế tự động lắng nghe mạng để đồng bộ
+ * 3. Cập nhật yêu cầu cứu hộ: Lưu SQLite trước -> Gửi Online nếu có mạng (Offline-First)
+ */
+export async function submitSOSUpdate(
+  input: UpdateSOSInput,
+): Promise<SubmitSOSUpdateResult> {
+  try {
+    // Bước 1: Luôn cập nhật SQLite trước
+    await updateSOSContent({
+      localId: input.localId,
+      reporterPhone: input.reporterPhone,
+      content: input.content,
+      rescueStatus: input.status === "SAFE" ? "SAFE" : undefined,
+      syncStatus: "PENDING",
+    });
+  } catch (err: any) {
+    console.error("SOS Update Local Record Error:", err);
+    return {
+      success: false,
+      mode: "OFFLINE",
+      error: err?.message || "Không thể lưu cập nhật vào bộ nhớ máy",
+    };
+  }
+
+  const isOnline = await checkIsOnline();
+
+  // Bước 2: Nếu Offline -> Trả về mode OFFLINE (dữ liệu đã an toàn trong SQLite)
+  if (!isOnline) {
+    return { success: true, mode: "OFFLINE" };
+  }
+
+  // Bước 3: Nếu Online nhưng chưa có serverId -> chờ sync engine
+  if (!input.serverId) {
+    return { success: true, mode: "OFFLINE" };
+  }
+
+  // Bước 4: Nếu Online và có serverId -> Gửi API lên Server
+  try {
+    await markSOSRequestSyncing(input.localId);
+
+    await updateSOSRequestApi({
+      id: input.serverId,
+      reporterPhone: input.reporterPhone,
+      content: input.content,
+      status: input.status,
+    });
+
+    await markSOSRequestSynced(input.localId, input.serverId);
+
+    return { success: true, mode: "ONLINE" };
+  } catch (error: any) {
+    console.error("SOS Update Online Error:", error);
+    await markSOSRequestFailed(
+      input.localId,
+      error?.message || "Lỗi kết nối máy chủ khi cập nhật",
+    );
+
+    return {
+      success: true,
+      mode: "OFFLINE_FALLBACK",
+      error: error?.message,
+    };
+  }
+}
+
+/**
+ * 4. Khởi tạo cơ chế tự động lắng nghe mạng để đồng bộ
  * Gọi 1 lần trong useEffect tại Root Layout, trả về hàm dọn dẹp (cleanup)
  */
 export function initSOSAutoSync(): () => void {
