@@ -17,192 +17,192 @@ import { Pressable, Text, View } from "react-native";
 import { useSelector } from "react-redux";
 
 export default function AppIndex() {
-  const theme = useAppTheme();
-  const { user, isAuthenticated } = useSelector((state: RootState) => state.auth);
+    const theme = useAppTheme();
+    const { user, isAuthenticated } = useSelector((state: RootState) => state.auth);
 
-  const { data: serverNotifications = [] } = useQuery<NotificationItem[]>({
-    queryKey: ["notifications", "home"],
-    queryFn: async () => {
-      const res = await getNotifications(0, 20);
-      return res.data?.content || [];
-    },
-    enabled: isAuthenticated,
-    staleTime: 1000 * 30,
-  });
-
-  const unreadNotificationCount = useMemo(() => {
-    return serverNotifications.filter((n) => !n.isRead).length;
-  }, [serverNotifications]);
-
-  const { data: mySOSRequests = [], refetch: refetchMySOS } = useMySOSRequestsQuery();
-
-  const {
-    data: latestNews = [],
-    isLoading: isLoadingNews,
-    refetch: refetchNews,
-  } = useLatestNewsQuery(3);
-
-  useFocusEffect(
-    useCallback(() => {
-      refetchMySOS();
-      refetchNews();
-    }, [refetchMySOS, refetchNews]),
-  );
-
-  const hasPendingSOS = useMemo(() => {
-    return mySOSRequests.some((req) => req.rescue_status === "PENDING");
-  }, [mySOSRequests]);
-
-  // Lọc tiện ích theo quyền: Khách chưa đăng nhập ẩn nhiệm vụ nội bộ đội cứu hộ
-  const visibleUtilities = useMemo(() => {
-    return UTILITIES.filter((item) => {
-      if (item.id === "rescue-mission") {
-        return (
-          isAuthenticated &&
-          (user?.role === "RESCUER" || user?.role === "LEADER")
-        );
-      }
-      return true;
+    const { data: serverNotifications = [] } = useQuery<NotificationItem[]>({
+        queryKey: ["notifications", "home"],
+        queryFn: async () => {
+            const res = await getNotifications(0, 20);
+            return res.data?.content || [];
+        },
+        enabled: isAuthenticated,
+        staleTime: 1000 * 30,
     });
-  }, [isAuthenticated, user?.role]);
 
-  const handleOpenSOS = () => {
-    router.push("/(pages)/sos-request");
-  };
+    const unreadNotificationCount = useMemo(() => {
+        return serverNotifications.filter((n) => !n.isRead).length;
+    }, [serverNotifications]);
 
-  return (
-    <ScreenContainer
-      scrollable
-      className="bg-background"
-      header={
-        <Header
-          showBackButton={false}
-          left={
-            <View className="mr-3 h-11 w-11 items-center justify-center rounded-full bg-white/20 border border-white/30">
-              <Ionicons name="person" size={22} color="#ffffff" />
+    const { data: mySOSRequests = [], refetch: refetchMySOS } = useMySOSRequestsQuery();
+
+    const {
+        data: latestNews = [],
+        isLoading: isLoadingNews,
+        refetch: refetchNews,
+    } = useLatestNewsQuery(3);
+
+    useFocusEffect(
+        useCallback(() => {
+            refetchMySOS();
+            refetchNews();
+        }, [refetchMySOS, refetchNews]),
+    );
+
+    const hasPendingSOS = useMemo(() => {
+        return mySOSRequests.some((req) => req.rescue_status === "PENDING");
+    }, [mySOSRequests]);
+
+    // Lọc tiện ích theo quyền: Khách chưa đăng nhập ẩn nhiệm vụ nội bộ đội cứu hộ
+    const visibleUtilities = useMemo(() => {
+        return UTILITIES.filter((item) => {
+            if (item.id === "rescue-mission") {
+                return (
+                    isAuthenticated &&
+                    (user?.role === "RESCUER" || user?.role === "LEADER")
+                );
+            }
+            return true;
+        });
+    }, [isAuthenticated, user?.role]);
+
+    const handleOpenSOS = () => {
+        router.push("/(pages)/sos-request");
+    };
+
+    return (
+        <ScreenContainer
+            scrollable
+            className="bg-background"
+            header={
+                <Header
+                    showBackButton={false}
+                    left={
+                        <View className="mr-3 h-11 w-11 items-center justify-center rounded-full bg-white/20 border border-white/30">
+                            <Ionicons name="person" size={22} color="#ffffff" />
+                        </View>
+                    }
+                    middle={
+                        isAuthenticated && user ? (
+                            <View>
+                                <Text className="text-xs text-white/80 font-medium">Xin chào,</Text>
+                                <Text className="text-base font-bold text-white" numberOfLines={1}>
+                                    {user.fullName || user.phone || "Người dùng"}
+                                </Text>
+                            </View>
+                        ) : (
+                            <Pressable onPress={() => router.push("/(auth)/login")}>
+                                <Text className="text-xs text-white/80 font-medium">Tài khoản</Text>
+                                <Text className="text-base font-semibold text-white underline">
+                                    Bạn muốn đăng nhập ?
+                                </Text>
+                            </Pressable>
+                        )
+                    }
+                    right={
+                        isAuthenticated ? (
+                            <Pressable
+                                className="relative h-10 w-10 items-center justify-center rounded-full bg-white/20 border border-white/30 active:opacity-70"
+                                onPress={() => router.push("/(pages)/notifications")}
+                            >
+                                <Ionicons name="notifications-outline" size={20} color="#ffffff" />
+                                {unreadNotificationCount > 0 && (
+                                    <View className="absolute -right-1 -top-1 h-5 min-w-[20px] items-center justify-center rounded-full bg-white border border-danger px-1">
+                                        <Text className="text-[10px] font-bold text-danger">
+                                            {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+                                        </Text>
+                                    </View>
+                                )}
+                            </Pressable>
+                        ) : null
+                    }
+                />
+            }
+        >
+
+            <View className="mb-5 mt-2">
+                <Text className="mb-3 text-base font-bold text-text">Các tiện ích</Text>
+                <View className="flex-row flex-wrap">
+                    {visibleUtilities.map((item) => (
+                        <UtilityCard
+                            key={item.id}
+                            item={item}
+                            onPress={() => item.route && router.push(item.route as any)}
+                        />
+                    ))}
+                </View>
             </View>
-          }
-          middle={
-            isAuthenticated && user ? (
-              <View>
-                <Text className="text-xs text-white/80 font-medium">Xin chào,</Text>
-                <Text className="text-base font-bold text-white" numberOfLines={1}>
-                  {user.fullName || user.phone || "Người dùng"}
-                </Text>
-              </View>
-            ) : (
-              <Pressable onPress={() => router.push("/(auth)/login")}>
-                <Text className="text-xs text-white/80 font-medium">Tài khoản</Text>
-                <Text className="text-base font-semibold text-white underline">
-                  Bạn muốn đăng nhập ?
-                </Text>
-              </Pressable>
-            )
-          }
-          right={
-            isAuthenticated ? (
-              <Pressable
-                className="relative h-10 w-10 items-center justify-center rounded-full bg-white/20 border border-white/30 active:opacity-70"
-                onPress={() => router.push("/(pages)/notifications")}
-              >
-                <Ionicons name="notifications-outline" size={20} color="#ffffff" />
-                {unreadNotificationCount > 0 && (
-                  <View className="absolute -right-1 -top-1 h-5 min-w-[20px] items-center justify-center rounded-full bg-white border border-danger px-1">
-                    <Text className="text-[10px] font-bold text-danger">
-                      {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
-                    </Text>
-                  </View>
+
+            <Button
+                title="Kêu gọi cứu hộ"
+                variant="danger"
+                icon={({ color }) => (
+                    <Ionicons name="megaphone-outline" size={24} color={color} />
                 )}
-              </Pressable>
-            ) : null
-          }
-        />
-      }
-    >
-
-      <View className="mb-5 mt-2">
-        <Text className="mb-3 text-base font-bold text-text">Các tiện ích</Text>
-        <View className="flex-row flex-wrap">
-          {visibleUtilities.map((item) => (
-            <UtilityCard
-              key={item.id}
-              item={item}
-              onPress={() => item.route && router.push(item.route as any)}
+                onPress={handleOpenSOS}
+                className="mb-3 "
             />
-          ))}
-        </View>
-      </View>
 
-      <Button
-        title="Kêu gọi cứu hộ"
-        variant="danger"
-        icon={({ color }) => (
-          <Ionicons name="megaphone-outline" size={24} color={color} />
-        )}
-        onPress={handleOpenSOS}
-        className="mb-3 shadow-md"
-      />
+            {/* Nút Yêu cầu cứu hộ của tôi: Hiển thị với user đã đăng nhập HOẶC khách nếu có lịch sử trên thiết bị */}
+            {(isAuthenticated || mySOSRequests.length > 0) && (
+                <View className="relative mb-6">
+                    <Button
+                        title="Yêu cầu cứu hộ của tôi"
+                        variant="secondary"
+                        icon={({ size, color }) => (
+                            <Ionicons name="list-circle-outline" size={24} color={color} />
+                        )}
+                        onPress={() => router.push("/(pages)/my-sos-requests")}
+                    />
 
-      {/* Nút Yêu cầu cứu hộ của tôi: Hiển thị với user đã đăng nhập HOẶC khách nếu có lịch sử trên thiết bị */}
-      {(isAuthenticated || mySOSRequests.length > 0) && (
-        <View className="relative mb-6">
-          <Button
-            title="Yêu cầu cứu hộ của tôi"
-            variant="secondary"
-            icon={({ size, color }) => (
-              <Ionicons name="list-circle-outline" size={24} color={color} />
+                    {/* Dấu chấm than bên trên góc phải */}
+                    {hasPendingSOS && (
+                        <View
+                            pointerEvents="none"
+                            className="absolute -top-1.5 -right-1.5 h-6 w-6 items-center justify-center rounded-full bg-amber-500 border-2 border-white dark:border-slate-900 elevation-5"
+                        >
+                            <Ionicons name="alert" size={13} color="#ffffff" />
+                        </View>
+                    )}
+                </View>
             )}
-            onPress={() => router.push("/(pages)/my-sos-requests")}
-          />
 
-          {/* Dấu chấm than bên trên góc phải */}
-          {hasPendingSOS && (
-            <View
-              pointerEvents="none"
-              className="absolute -top-1.5 -right-1.5 h-6 w-6 items-center justify-center rounded-full bg-amber-500 border-2 border-white dark:border-slate-900 shadow-md elevation-5"
-            >
-              <Ionicons name="alert" size={13} color="#ffffff" />
+            <View>
+                <View className="mb-3 flex-row items-center justify-between">
+                    <Text className="text-base font-bold text-text">Tin tức & Cảnh báo</Text>
+                    <Pressable
+                        hitSlop={8}
+                        onPress={() => router.push("/(pages)/news-list" as any)}
+                        className="flex-row items-center active:opacity-70"
+                    >
+                        <Text className="text-xs font-semibold text-primary mr-1">Xem tất cả</Text>
+                        <Ionicons name="chevron-forward" size={14} color={theme.colors.primary} />
+                    </Pressable>
+                </View>
+
+                {isLoadingNews ? (
+                    <View>
+                        <NewsCardSkeleton />
+                        <NewsCardSkeleton />
+                        <NewsCardSkeleton />
+                    </View>
+                ) : (
+                    <View className="gap-3">
+                        {latestNews.map((news) => (
+                            <NewsCard
+                                key={news.id}
+                                item={news}
+                                onPress={() =>
+                                    router.push({
+                                        pathname: "/(pages)/news-detail" as any,
+                                        params: { id: news.id },
+                                    })
+                                }
+                            />
+                        ))}
+                    </View>
+                )}
             </View>
-          )}
-        </View>
-      )}
-
-      <View>
-        <View className="mb-3 flex-row items-center justify-between">
-          <Text className="text-base font-bold text-text">Tin tức & Cảnh báo</Text>
-          <Pressable
-            hitSlop={8}
-            onPress={() => router.push("/(pages)/news-list" as any)}
-            className="flex-row items-center active:opacity-70"
-          >
-            <Text className="text-xs font-semibold text-primary mr-1">Xem tất cả</Text>
-            <Ionicons name="chevron-forward" size={14} color={theme.colors.primary} />
-          </Pressable>
-        </View>
-
-        {isLoadingNews ? (
-          <View>
-            <NewsCardSkeleton />
-            <NewsCardSkeleton />
-            <NewsCardSkeleton />
-          </View>
-        ) : (
-          <View className="gap-3">
-            {latestNews.map((news) => (
-              <NewsCard
-                key={news.id}
-                item={news}
-                onPress={() =>
-                  router.push({
-                    pathname: "/(pages)/news-detail" as any,
-                    params: { id: news.id },
-                  })
-                }
-              />
-            ))}
-          </View>
-        )}
-      </View>
-    </ScreenContainer>
-  );
+        </ScreenContainer>
+    );
 }

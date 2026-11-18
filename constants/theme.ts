@@ -1,4 +1,6 @@
 import { useColorScheme } from "react-native";
+import { useSelector } from "react-redux";
+import type { RootState } from "@/store";
 import {
   heightPercentageToDP as hp,
   widthPercentageToDP as wp,
@@ -111,8 +113,15 @@ export const DarkTheme: AppTheme = {
 };
 
 export const useAppTheme = (): AppTheme => {
-  const scheme = useColorScheme();
-  return scheme === "dark" ? DarkTheme : LightTheme;
+  const reduxIsDark = useSelector((state: RootState) => state.theme?.isDark);
+  const systemScheme = useColorScheme();
+
+  const isDark =
+    reduxIsDark !== undefined && reduxIsDark !== null
+      ? reduxIsDark
+      : systemScheme === "dark";
+
+  return isDark ? DarkTheme : LightTheme;
 };
 
 export const useTheme = useAppTheme;
