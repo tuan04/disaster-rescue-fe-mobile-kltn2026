@@ -294,35 +294,58 @@ export default function NotificationsScreen() {
               : "Tất cả đã được đọc"
           }
           right={
-            <View className="flex-row items-center space-x-1 gap-1.5">
-              {unreadCount > 0 && (
-                <Pressable
-                  onPress={confirmMarkAllRead}
-                  className="h-9 px-3 flex-row items-center justify-center rounded-full bg-white/20 border border-white/30 active:opacity-70"
-                >
-                  <Ionicons name="checkmark-done" size={16} color="#ffffff" />
-                  <Text className="ml-1 text-xs font-semibold text-white">
-                    Đọc hết
-                  </Text>
-                </Pressable>
-              )}
+            isAuthenticated ? (
+              <View className="flex-row items-center space-x-1 gap-1.5">
+                {unreadCount > 0 && (
+                  <Pressable
+                    onPress={confirmMarkAllRead}
+                    className="h-9 px-3 flex-row items-center justify-center rounded-full bg-white/20 border border-white/30 active:opacity-70"
+                  >
+                    <Ionicons name="checkmark-done" size={16} color="#ffffff" />
+                    <Text className="ml-1 text-xs font-semibold text-white">
+                      Đọc hết
+                    </Text>
+                  </Pressable>
+                )}
 
-              {notifications.length > 0 && (
-                <Pressable
-                  onPress={confirmDeleteAll}
-                  className="h-9 w-9 items-center justify-center rounded-full bg-white/20 border border-white/30 active:opacity-70"
-                >
-                  <Ionicons name="trash-outline" size={18} color="#ffffff" />
-                </Pressable>
-              )}
-            </View>
+                {notifications.length > 0 && (
+                  <Pressable
+                    onPress={confirmDeleteAll}
+                    className="h-9 w-9 items-center justify-center rounded-full bg-white/20 border border-white/30 active:opacity-70"
+                  >
+                    <Ionicons name="trash-outline" size={18} color="#ffffff" />
+                  </Pressable>
+                )}
+              </View>
+            ) : null
           }
         />
       }
     >
 
-      {/* Danh sách thông báo */}
-      {isLoading ? (
+      {/* Ẩn thông báo cá nhân với khách chưa đăng nhập */}
+      {!isAuthenticated ? (
+        <View className="flex-1 items-center justify-center p-6">
+          <View className="h-20 w-20 items-center justify-center rounded-full bg-amber-500/10 mb-4">
+            <Ionicons name="lock-closed-outline" size={42} color="#f59e0b" />
+          </View>
+          <Text className="text-lg font-bold text-text text-center">
+            Yêu cầu đăng nhập
+          </Text>
+          <Text className="mt-2 text-center text-xs text-textMuted leading-5 px-4">
+            Thông báo cá nhân và phân công chỉ hiển thị sau khi bạn đăng nhập tài khoản.
+          </Text>
+          <Pressable
+            onPress={() => router.push("/(auth)/login")}
+            className="mt-6 flex-row items-center rounded-xl bg-primary px-5 py-3 active:opacity-85"
+          >
+            <Ionicons name="log-in-outline" size={18} color="#ffffff" />
+            <Text className="ml-2 text-xs font-bold text-white">
+              Đăng nhập ngay
+            </Text>
+          </Pressable>
+        </View>
+      ) : isLoading ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" color={theme.colors.danger} />
           <Text className="mt-3 text-xs text-text-muted">Đang tải thông báo...</Text>

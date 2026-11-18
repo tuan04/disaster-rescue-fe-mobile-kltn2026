@@ -344,29 +344,41 @@ export default function PendingAssignmentsScreen() {
         />
       }
     >
-      {/* 1. Nếu chưa tham gia đội cứu hộ */}
-      {!teamId || !auth.isAuthenticated  ? (
+      {/* 1. Nếu chưa đăng nhập hoặc chưa tham gia đội cứu hộ */}
+      {!teamId || !auth.isAuthenticated ? (
         <View className="flex-1 items-center justify-center p-6">
           <View className="h-20 w-20 items-center justify-center rounded-full bg-amber-500/10 mb-4">
             <Ionicons
-              name="people-outline"
+              name={!auth.isAuthenticated ? "lock-closed-outline" : "people-outline"}
               size={42}
               color={theme.colors.warning}
             />
           </View>
           <Text className="text-lg font-bold text-text text-center">
-            Chưa có thông tin đội cứu hộ
+            {!auth.isAuthenticated
+              ? "Yêu cầu đăng nhập"
+              : "Chưa có thông tin đội cứu hộ"}
           </Text>
           <Text className="mt-2 text-center text-xs text-textMuted leading-5 px-4">
-            Tài khoản của bạn hiện chưa được phân vào đội cứu hộ nào hoặc chưa kích hoạt vai trò cứu hộ viên để nhận nhiệm vụ phân công.
+            {!auth.isAuthenticated
+              ? "Danh sách nhiệm vụ nội bộ chỉ dành cho thành viên của đội cứu hộ đã đăng nhập vào hệ thống."
+              : "Tài khoản của bạn hiện chưa được phân vào đội cứu hộ nào hoặc chưa kích hoạt vai trò cứu hộ viên để nhận nhiệm vụ phân công."}
           </Text>
           <Pressable
-            onPress={() => router.push("/(app)/setting")}
+            onPress={() =>
+              !auth.isAuthenticated
+                ? router.push("/(auth)/login")
+                : router.push("/(app)/setting")
+            }
             className="mt-6 flex-row items-center rounded-xl bg-primary px-5 py-3 active:opacity-85"
           >
-            <Ionicons name="settings-outline" size={18} color="#ffffff" />
+            <Ionicons
+              name={!auth.isAuthenticated ? "log-in-outline" : "settings-outline"}
+              size={18}
+              color="#ffffff"
+            />
             <Text className="ml-2 text-xs font-bold text-white">
-              Xem cài đặt tài khoản
+              {!auth.isAuthenticated ? "Đăng nhập ngay" : "Xem cài đặt tài khoản"}
             </Text>
           </Pressable>
         </View>

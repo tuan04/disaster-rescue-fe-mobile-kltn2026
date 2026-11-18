@@ -53,6 +53,19 @@ export default function AppIndex() {
     return mySOSRequests.some((req) => req.rescue_status === "PENDING");
   }, [mySOSRequests]);
 
+  // Lọc tiện ích theo quyền: Khách chưa đăng nhập ẩn nhiệm vụ nội bộ đội cứu hộ
+  const visibleUtilities = useMemo(() => {
+    return UTILITIES.filter((item) => {
+      if (item.id === "rescue-mission") {
+        return (
+          isAuthenticated &&
+          (user?.role === "RESCUER" || user?.role === "LEADER")
+        );
+      }
+      return true;
+    });
+  }, [isAuthenticated, user?.role]);
+
   const handleOpenSOS = () => {
     router.push("/(pages)/sos-request");
   };
@@ -87,19 +100,21 @@ export default function AppIndex() {
             )
           }
           right={
-            <Pressable
-              className="relative h-10 w-10 items-center justify-center rounded-full bg-white/20 border border-white/30 active:opacity-70"
-              onPress={() => router.push("/(pages)/notifications")}
-            >
-              <Ionicons name="notifications-outline" size={20} color="#ffffff" />
-              {isAuthenticated && unreadNotificationCount > 0 && (
-                <View className="absolute -right-1 -top-1 h-5 min-w-[20px] items-center justify-center rounded-full bg-white border border-danger px-1">
-                  <Text className="text-[10px] font-bold text-danger">
-                    {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
-                  </Text>
-                </View>
-              )}
-            </Pressable>
+            isAuthenticated ? (
+              <Pressable
+                className="relative h-10 w-10 items-center justify-center rounded-full bg-white/20 border border-white/30 active:opacity-70"
+                onPress={() => router.push("/(pages)/notifications")}
+              >
+                <Ionicons name="notifications-outline" size={20} color="#ffffff" />
+                {unreadNotificationCount > 0 && (
+                  <View className="absolute -right-1 -top-1 h-5 min-w-[20px] items-center justify-center rounded-full bg-white border border-danger px-1">
+                    <Text className="text-[10px] font-bold text-danger">
+                      {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+            ) : null
           }
         />
       }
@@ -108,7 +123,7 @@ export default function AppIndex() {
       <View className="mb-5 mt-2">
         <Text className="mb-3 text-base font-bold text-text">Các tiện ích</Text>
         <View className="flex-row flex-wrap">
-          {UTILITIES.map((item) => (
+          {visibleUtilities.map((item) => (
             <UtilityCard
               key={item.id}
               item={item}
@@ -128,27 +143,29 @@ export default function AppIndex() {
         className="mb-3 shadow-md"
       />
 
-      {/* Nút Yêu cầu cứu hộ của tôi: Có dấu chấm than khi có ca chờ cứu */}
-      <View className="relative mb-6">
-        <Button
-          title="Yêu cầu cứu hộ của tôi"
-          variant="secondary"
-          icon={({ size, color }) => (
-            <Ionicons name="list-circle-outline" size={24} color={color} />
-          )}
-          onPress={() => router.push("/(pages)/my-sos-requests")}
-        />
+      {/* Nút Yêu cầu cứu hộ của tôi: Hiển thị với user đã đăng nhập HOẶC khách nếu có lịch sử trên thiết bị */}
+      {(isAuthenticated || mySOSRequests.length > 0) && (
+        <View className="relative mb-6">
+          <Button
+            title="Yêu cầu cứu hộ của tôi"
+            variant="secondary"
+            icon={({ size, color }) => (
+              <Ionicons name="list-circle-outline" size={24} color={color} />
+            )}
+            onPress={() => router.push("/(pages)/my-sos-requests")}
+          />
 
-        {/* Dấu chấm than bên trên góc phải */}
-        {hasPendingSOS && (
-          <View
-            pointerEvents="none"
-            className="absolute -top-1.5 -right-1.5 h-6 w-6 items-center justify-center rounded-full bg-amber-500 border-2 border-white dark:border-slate-900 shadow-md elevation-5"
-          >
-            <Ionicons name="alert" size={13} color="#ffffff" />
-          </View>
-        )}
-      </View>
+          {/* Dấu chấm than bên trên góc phải */}
+          {hasPendingSOS && (
+            <View
+              pointerEvents="none"
+              className="absolute -top-1.5 -right-1.5 h-6 w-6 items-center justify-center rounded-full bg-amber-500 border-2 border-white dark:border-slate-900 shadow-md elevation-5"
+            >
+              <Ionicons name="alert" size={13} color="#ffffff" />
+            </View>
+          )}
+        </View>
+      )}
 
       <View>
         <View className="mb-3 flex-row items-center justify-between">

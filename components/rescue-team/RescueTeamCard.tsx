@@ -19,6 +19,7 @@ export interface RescueTeamCardProps {
   onPress?: (team: TeamSummaryResponse) => void;
   onContact?: (team: TeamSummaryResponse) => void;
   onJoin?: (team: TeamSummaryResponse) => void;
+  showJoinButton?: boolean;
   isJoining?: boolean;
   style?: StyleProp<ViewStyle>;
   className?: string;
@@ -41,6 +42,7 @@ export default function RescueTeamCard({
   onPress,
   onContact,
   onJoin,
+  showJoinButton = true,
   isJoining = false,
   style,
   className = "",
@@ -152,7 +154,7 @@ export default function RescueTeamCard({
         </View>
       </View>
 
-      {/* 4. Hai nút: Liên hệ & Tham gia đội */}
+      {/* 4. Hai nút: Liên hệ & Tham gia đội (chỉ hiển thị khi có quyền) */}
       <View className="flex-row gap-2.5">
         <Button
           size="sm"
@@ -165,18 +167,20 @@ export default function RescueTeamCard({
           className="flex-1"
         />
 
-        <Button
-          size="sm"
-          title="Tham gia đội"
-          variant="primary"
-          onPress={handleJoin}
-          loading={isJoining}
-          disabled={isJoining}
-          icon={({ size, color }) => (
-            <Ionicons name="person-add-outline" size={size} color={color} />
-          )}
-          className="flex-1"
-        />
+        {showJoinButton && Boolean(onJoin) && (
+          <Button
+            size="sm"
+            title="Tham gia đội"
+            variant="primary"
+            onPress={handleJoin}
+            loading={isJoining}
+            disabled={isJoining}
+            icon={({ size, color }) => (
+              <Ionicons name="person-add-outline" size={size} color={color} />
+            )}
+            className="flex-1"
+          />
+        )}
       </View>
     </Pressable>
   );

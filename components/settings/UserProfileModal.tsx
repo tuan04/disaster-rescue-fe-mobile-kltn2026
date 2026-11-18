@@ -3,6 +3,7 @@ import BottomSheetInput from "@/components/common/BottomSheetInput";
 import Button from "@/components/common/Button";
 import { ColorTokens, useAppTheme } from "@/constants/theme";
 import { useMyProfileQuery, useUpdateMyProfileMutation } from "@/hooks/queries/useUserQueries";
+import type { RootState } from "@/store";
 import type { Sex, UserRole } from "@/types/auth";
 import type { AvatarFile, UserProfileResponse } from "@/types/user";
 import { Ionicons } from "@expo/vector-icons";
@@ -31,6 +32,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSelector } from "react-redux";
 
 export interface UserProfileModalProps {
   onDismiss?: () => void;
@@ -81,18 +83,19 @@ export const UserProfileModal = React.forwardRef<
 >(({ onDismiss, onSuccess, snapPoints: customSnapPoints }, ref) => {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
+  const isAuthenticated = useSelector((state: RootState) => state.auth?.isAuthenticated);
 
   const snapPoints = useMemo(
     () => customSnapPoints || ["92%"],
     [customSnapPoints],
   );
 
-  // Lấy thông tin người dùng từ React Query
+  // Lấy thông tin người dùng từ React Query — chỉ khi đã đăng nhập
   const {
     data: profile,
     isLoading: isProfileLoading,
     refetch: refetchProfile,
-  } = useMyProfileQuery();
+  } = useMyProfileQuery(isAuthenticated);
 
   // Form states (Editable fields)
   const [fullName, setFullName] = useState("");
