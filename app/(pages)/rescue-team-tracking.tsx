@@ -216,7 +216,6 @@ export default function RescueTeamTrackingScreen() {
     teamLocation,
   ]);
 
-
   // Ưu tiên góc bám theo xe cứu hộ, nếu chưa có xe thì căn chỉnh về điểm cứu hộ
   const handleRecenter = useCallback(() => {
     if (!cameraRef.current) return;

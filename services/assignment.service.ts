@@ -61,8 +61,8 @@ export const acceptAssignedRescue = async (
   teamId: string,
   requestId: string,
   note?: string,
-): Promise<void> => {
-  await post<void>(
+): Promise<ApiResponse<AssignmentRes>> => {
+  return await post<AssignmentRes>(
     `/assignments/teams/${teamId}/rescue-requests/${requestId}/accept`,
     null,
     {
