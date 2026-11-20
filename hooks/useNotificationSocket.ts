@@ -68,6 +68,20 @@ export function useNotificationSocket() {
 
     const unsubs: (() => void)[] = [];
 
+
+    if (user?.id) {
+      const destination = `/topic/notifications/${user.id}`;
+
+      unsubs.push(
+        websocketService.subscribe<NotificationSocketMessage>(
+          destination,
+          (message) => {
+            void handleIncomingNotification(message, destination);
+          },
+        ),
+      );
+    }
+
     if (user?.teamId) {
       unsubs.push(
         websocketService.subscribe<NotificationSocketMessage>(
