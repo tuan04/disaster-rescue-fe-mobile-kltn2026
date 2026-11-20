@@ -180,10 +180,10 @@ export default function PendingAssignmentsScreen() {
       if (!teamId) {
         throw new Error("Không tìm thấy thông tin đội cứu hộ của bạn");
       }
-      await acceptAssignedRescue(teamId, item.id);
-      return item;
+      const res = await acceptAssignedRescue(teamId, item.id);
+      return { item, assignment: res?.data };
     },
-    onSuccess: async (item) => {
+    onSuccess: async ({ item, assignment }) => {
       Toast.show({
         type: "success",
         text1: "Tiếp nhận thành công!",
@@ -217,7 +217,7 @@ export default function PendingAssignmentsScreen() {
       // Lưu ca cứu hộ vào SQLite để hỗ trợ offline và load tức thì trên màn hình dẫn đường
       try {
         await saveActiveMission({
-          id: item.id,
+          id: assignment?.id || item.id,
           requestId: item.id,
           targetLatitude: item.latitude,
           targetLongitude: item.longitude,
