@@ -53,9 +53,8 @@ export function useSubmitSOSMutation() {
   const queryClient = useQueryClient();
 
   return useMutation<SubmitSOSResult, Error, CreateSOSInput>({
-    mutationFn: async (input: CreateSOSInput) => {
-      return await submitSOSRequest(input);
-    },
+    networkMode: "always",
+    mutationFn: submitSOSRequest,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: sosQueryKeys.all });
       queryClient.invalidateQueries({ queryKey: sosQueryKeys.activeSynced });

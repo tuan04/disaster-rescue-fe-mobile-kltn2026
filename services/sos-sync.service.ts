@@ -17,10 +17,17 @@ import Toast from "react-native-toast-message";
 // Mutex lock ngăn ngừa race condition (tránh gửi lặp khi mạng chập chờn)
 let isSyncing = false;
 
+export class SOSLocalSaveError extends Error {
+  constructor(cause: unknown) {
+    super("Không thể lưu yêu cầu cứu hộ vào bộ nhớ máy.", { cause });
+    this.name = "SOSLocalSaveError";
+  }
+}
+
 export interface SubmitSOSResult {
-  success: boolean;
+  success: true;
   mode: "ONLINE" | "OFFLINE" | "OFFLINE_FALLBACK";
-  localRecord?: MySOSRequestEntity;
+  localRecord: MySOSRequestEntity;
   serverId?: string;
   error?: string;
 }
@@ -91,15 +98,9 @@ export async function submitSOSRequest(
 ): Promise<SubmitSOSResult> {
   let localRecord: MySOSRequestEntity;
   try {
-    // Bước 1: Luôn lưu vào SQLite trước (Offline-First đảm bảo an toàn tuyệt đối)
     localRecord = await createLocalSOSRequest(input);
-  } catch (err: any) {
-    console.error("SOS Create Local Record Error:", err);
-    return {
-      success: false,
-      mode: "OFFLINE",
-      error: err?.message || "Không thể lưu vào bộ nhớ máy",
-    };
+  } catch (error) {
+    throw new SOSLocalSaveError(error);
   }
 
   const isOnline = await checkIsOnline();

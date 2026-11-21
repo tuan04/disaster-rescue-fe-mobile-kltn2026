@@ -125,6 +125,37 @@ export const geocodeAddress = async (
   }
 };
 
+function hasValidCoordinates(latitude: number, longitude: number): boolean {
+  return Number.isFinite(latitude) && Math.abs(latitude) <= 90
+    && Number.isFinite(longitude) && Math.abs(longitude) <= 180;
+}
+
+export async function resolveAddress(description: string): Promise<{
+  latitude: number;
+  longitude: number;
+  address: string;
+}> {
+  const result = await geocodeAddress(description);
+  const location = result?.geometry?.location;
+  if (location && hasValidCoordinates(location.lat, location.lng)) {
+    return {
+      latitude: location.lat,
+      longitude: location.lng,
+      address: result.formatted_address || description,
+    };
+  }
+
+  const [fallback] = await Location.geocodeAsync(description);
+  if (!fallback || !hasValidCoordinates(fallback.latitude, fallback.longitude)) {
+    throw new Error("Không thể xác định tọa độ từ địa chỉ đã chọn.");
+  }
+  return {
+    latitude: fallback.latitude,
+    longitude: fallback.longitude,
+    address: description,
+  };
+}
+
 /**
  * Lấy địa chỉ chi tiết từ tọa độ GPS thông qua Goong Geocode API v2 (Reverse Geocoding)
  * (fallback qua expo-location nếu gặp lỗi)
