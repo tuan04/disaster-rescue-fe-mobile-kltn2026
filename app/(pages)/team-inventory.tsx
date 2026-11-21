@@ -35,7 +35,7 @@ export default function TeamInventoryScreen() {
   const insets = useSafeAreaInsets();
   const theme = useAppTheme();
   const params = useLocalSearchParams<{ teamId?: string; teamName?: string }>();
-  const { user } = useSelector((state: RootState) => state.auth);
+  const { user, isAuthenticated } = useSelector((state: RootState) => state.auth);
 
   const { data: myTeam } = useMyActiveTeamQuery();
 
@@ -242,6 +242,58 @@ export default function TeamInventoryScreen() {
       </View>
     );
   };
+
+  if (!isAuthenticated || user?.role === "CITIZEN") {
+    const isCitizen = isAuthenticated && user?.role === "CITIZEN";
+    return (
+      <ScreenContainer
+        scrollable={false}
+        header={
+          <Header
+            title="Vật tư & Trang bị đội"
+            showBackButton={true}
+            onBackPress={handleBack}
+          />
+        }
+        className="bg-background flex-1"
+      >
+        <View className="flex-1 items-center justify-center p-6">
+          <View className="h-20 w-20 items-center justify-center rounded-full bg-amber-500/10 mb-4">
+            <Ionicons
+              name={isCitizen ? "cube-outline" : "lock-closed-outline"}
+              size={42}
+              color="#f59e0b"
+            />
+          </View>
+          <Text className="text-lg font-bold text-text text-center">
+            {isCitizen ? "Không có quyền truy cập" : "Yêu cầu đăng nhập"}
+          </Text>
+          <Text className="mt-2 text-center text-xs text-textMuted leading-5 px-4">
+            {isCitizen
+              ? "Kho vật tư nội bộ chỉ dành cho thành viên của đội cứu hộ. Người dân có thể xem danh sách kho cứu trợ chung từ màn hình Bản đồ."
+              : "Tính năng quản lý tồn kho và trang thiết bị nội bộ chỉ dành cho thành viên của đội cứu hộ. Khách chỉ có thể xem danh sách kho cứu trợ chung."}
+          </Text>
+          <Pressable
+            onPress={() =>
+              isCitizen
+                ? router.push("/(app)/setting")
+                : router.push("/(auth)/login")
+            }
+            className="mt-6 flex-row items-center rounded-xl bg-primary px-5 py-3 active:opacity-85"
+          >
+            <Ionicons
+              name={isCitizen ? "settings-outline" : "log-in-outline"}
+              size={18}
+              color="#ffffff"
+            />
+            <Text className="ml-2 text-xs font-bold text-white">
+              {isCitizen ? "Nâng cấp tài khoản" : "Đăng nhập ngay"}
+            </Text>
+          </Pressable>
+        </View>
+      </ScreenContainer>
+    );
+  }
 
   return (
     <ScreenContainer

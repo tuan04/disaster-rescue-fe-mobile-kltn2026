@@ -46,6 +46,8 @@ export interface UpdateSOSContentInput {
   latitude?: number;
   longitude?: number;
   address?: string | null;
+  rescueStatus?: SOSRescueStatus;
+  syncStatus?: SOSSyncStatus;
 }
 
 /**
@@ -221,6 +223,10 @@ export async function updateSOSContent(
     input.longitude !== undefined ? input.longitude : current.longitude;
   const newAddress =
     input.address !== undefined ? input.address : current.address;
+  const newRescueStatus =
+    input.rescueStatus !== undefined ? input.rescueStatus : current.rescue_status;
+  const newSyncStatus =
+    input.syncStatus !== undefined ? input.syncStatus : "PENDING";
 
   await db.runAsync(
     `UPDATE my_sos_requests 
@@ -229,10 +235,21 @@ export async function updateSOSContent(
          latitude = ?,
          longitude = ?,
          address = ?,
-         sync_status = 'PENDING',
+         rescue_status = ?,
+         sync_status = ?,
          updated_at = ?
      WHERE local_id = ?`,
-    [newContent, newPhone, newLat, newLng, newAddress, now, input.localId],
+    [
+      newContent,
+      newPhone,
+      newLat,
+      newLng,
+      newAddress,
+      newRescueStatus,
+      newSyncStatus,
+      now,
+      input.localId,
+    ],
   );
 }
 

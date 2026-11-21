@@ -86,11 +86,11 @@ export default function PendingAssignmentsScreen() {
         const distanceKm =
           coords && pt.latitude && pt.longitude
             ? calculateDistanceKm(
-                coords.latitude,
-                coords.longitude,
-                pt.latitude,
-                pt.longitude,
-              )
+              coords.latitude,
+              coords.longitude,
+              pt.latitude,
+              pt.longitude,
+            )
             : undefined;
         return { ...pt, distanceKm };
       })
@@ -180,10 +180,10 @@ export default function PendingAssignmentsScreen() {
       if (!teamId) {
         throw new Error("Không tìm thấy thông tin đội cứu hộ của bạn");
       }
-      const res = await acceptAssignedRescue(teamId, item.id);
-      return { item, assignment: res?.data };
+      await acceptAssignedRescue(teamId, item.id);
+      return item;
     },
-    onSuccess: async ({ item, assignment }) => {
+    onSuccess: async (item) => {
       Toast.show({
         type: "success",
         text1: "Tiếp nhận thành công!",
@@ -217,7 +217,7 @@ export default function PendingAssignmentsScreen() {
       // Lưu ca cứu hộ vào SQLite để hỗ trợ offline và load tức thì trên màn hình dẫn đường
       try {
         await saveActiveMission({
-          id: assignment?.id || item.id,
+          id: item.id,
           requestId: item.id,
           targetLatitude: item.latitude,
           targetLongitude: item.longitude,
@@ -344,29 +344,41 @@ export default function PendingAssignmentsScreen() {
         />
       }
     >
-      {/* 1. Nếu chưa tham gia đội cứu hộ */}
-      {!teamId || !auth.isAuthenticated  ? (
+      {/* 1. Nếu chưa đăng nhập hoặc chưa tham gia đội cứu hộ */}
+      {!teamId || !auth.isAuthenticated ? (
         <View className="flex-1 items-center justify-center p-6">
           <View className="h-20 w-20 items-center justify-center rounded-full bg-amber-500/10 mb-4">
             <Ionicons
-              name="people-outline"
+              name={!auth.isAuthenticated ? "lock-closed-outline" : "people-outline"}
               size={42}
               color={theme.colors.warning}
             />
           </View>
           <Text className="text-lg font-bold text-text text-center">
-            Chưa có thông tin đội cứu hộ
+            {!auth.isAuthenticated
+              ? "Yêu cầu đăng nhập"
+              : "Chưa có thông tin đội cứu hộ"}
           </Text>
           <Text className="mt-2 text-center text-xs text-textMuted leading-5 px-4">
-            Tài khoản của bạn hiện chưa được phân vào đội cứu hộ nào hoặc chưa kích hoạt vai trò cứu hộ viên để nhận nhiệm vụ phân công.
+            {!auth.isAuthenticated
+              ? "Danh sách nhiệm vụ nội bộ chỉ dành cho thành viên của đội cứu hộ đã đăng nhập vào hệ thống."
+              : "Tài khoản của bạn hiện chưa được phân vào đội cứu hộ nào hoặc chưa kích hoạt vai trò cứu hộ viên để nhận nhiệm vụ phân công."}
           </Text>
           <Pressable
-            onPress={() => router.push("/(app)/setting")}
+            onPress={() =>
+              !auth.isAuthenticated
+                ? router.push("/(auth)/login")
+                : router.push("/(app)/setting")
+            }
             className="mt-6 flex-row items-center rounded-xl bg-primary px-5 py-3 active:opacity-85"
           >
-            <Ionicons name="settings-outline" size={18} color="#ffffff" />
+            <Ionicons
+              name={!auth.isAuthenticated ? "log-in-outline" : "settings-outline"}
+              size={18}
+              color="#ffffff"
+            />
             <Text className="ml-2 text-xs font-bold text-white">
-              Xem cài đặt tài khoản
+              {!auth.isAuthenticated ? "Đăng nhập ngay" : "Xem cài đặt tài khoản"}
             </Text>
           </Pressable>
         </View>
@@ -376,16 +388,14 @@ export default function PendingAssignmentsScreen() {
           <View className="mb-3 flex-row space-x-2 gap-2">
             <Pressable
               onPress={() => setLevelFilter("ALL")}
-              className={`rounded-full px-3.5 py-1.5 ${
-                levelFilter === "ALL" ? "bg-primary" : "bg-surface shadow-xs"
-              }`}
+              className={`rounded-full px-3.5 py-1.5 ${levelFilter === "ALL" ? "bg-primary" : "bg-surface "
+                }`}
             >
               <Text
-                className={`text-xs font-medium ${
-                  levelFilter === "ALL"
-                    ? "text-white font-semibold"
-                    : "text-textMuted"
-                }`}
+                className={`text-xs font-medium ${levelFilter === "ALL"
+                  ? "text-white font-semibold"
+                  : "text-textMuted"
+                  }`}
               >
                 Tất cả ({assignments.length})
               </Text>
@@ -393,16 +403,14 @@ export default function PendingAssignmentsScreen() {
 
             <Pressable
               onPress={() => setLevelFilter("HIGH")}
-              className={`rounded-full px-3.5 py-1.5 ${
-                levelFilter === "HIGH" ? "bg-danger" : "bg-surface shadow-xs"
-              }`}
+              className={`rounded-full px-3.5 py-1.5 ${levelFilter === "HIGH" ? "bg-danger" : "bg-surface "
+                }`}
             >
               <Text
-                className={`text-xs font-medium ${
-                  levelFilter === "HIGH"
-                    ? "text-white font-semibold"
-                    : "text-textMuted"
-                }`}
+                className={`text-xs font-medium ${levelFilter === "HIGH"
+                  ? "text-white font-semibold"
+                  : "text-textMuted"
+                  }`}
               >
                 Khẩn cấp cao
               </Text>
@@ -410,16 +418,14 @@ export default function PendingAssignmentsScreen() {
 
             <Pressable
               onPress={() => setLevelFilter("MEDIUM")}
-              className={`rounded-full px-3.5 py-1.5 ${
-                levelFilter === "MEDIUM" ? "bg-warning" : "bg-surface shadow-xs"
-              }`}
+              className={`rounded-full px-3.5 py-1.5 ${levelFilter === "MEDIUM" ? "bg-warning" : "bg-surface "
+                }`}
             >
               <Text
-                className={`text-xs font-medium ${
-                  levelFilter === "MEDIUM"
-                    ? "text-white font-semibold"
-                    : "text-textMuted"
-                }`}
+                className={`text-xs font-medium ${levelFilter === "MEDIUM"
+                  ? "text-white font-semibold"
+                  : "text-textMuted"
+                  }`}
               >
                 Trung bình
               </Text>
@@ -427,16 +433,14 @@ export default function PendingAssignmentsScreen() {
 
             <Pressable
               onPress={() => setLevelFilter("LOW")}
-              className={`rounded-full px-3.5 py-1.5 ${
-                levelFilter === "LOW" ? "bg-success" : "bg-surface shadow-xs"
-              }`}
+              className={`rounded-full px-3.5 py-1.5 ${levelFilter === "LOW" ? "bg-success" : "bg-surface "
+                }`}
             >
               <Text
-                className={`text-xs font-medium ${
-                  levelFilter === "LOW"
-                    ? "text-white font-semibold"
-                    : "text-textMuted"
-                }`}
+                className={`text-xs font-medium ${levelFilter === "LOW"
+                  ? "text-white font-semibold"
+                  : "text-textMuted"
+                  }`}
               >
                 Thấp
               </Text>
@@ -478,7 +482,7 @@ export default function PendingAssignmentsScreen() {
               }
               contentContainerStyle={{ paddingBottom: 40 }}
               ListEmptyComponent={
-                <View className="items-center justify-center rounded-2xl bg-surface p-8 shadow-xs mt-6 border border-slate-100 dark:border-slate-800">
+                <View className="items-center justify-center rounded-2xl bg-surface p-8 mt-6 border border-slate-100 dark:border-slate-800">
                   <View className="h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10 mb-3">
                     <Ionicons
                       name="checkmark-circle-outline"

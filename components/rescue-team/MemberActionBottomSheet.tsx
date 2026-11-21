@@ -4,394 +4,394 @@ import Button from "@/components/common/Button";
 import { getRoleLabel } from "@/constants/rescueTeam";
 import { useAppTheme } from "@/constants/theme";
 import {
-  useRemoveTeamMemberMutation,
-  useTransferLeaderMutation,
+ useRemoveTeamMemberMutation,
+ useTransferLeaderMutation,
 } from "@/hooks/queries/useRescueTeamQueries";
 import { ApiError } from "@/services/api";
 import type { MemberResponse, TeamResponse } from "@/types/rescueTeam";
 import { Ionicons } from "@expo/vector-icons";
 import {
-  BottomSheetBackdrop,
-  type BottomSheetBackdropProps,
-  BottomSheetModal,
-  BottomSheetView,
+ BottomSheetBackdrop,
+ type BottomSheetBackdropProps,
+ BottomSheetModal,
+ BottomSheetView,
 } from "@gorhom/bottom-sheet";
 import React, { forwardRef, useCallback, useState } from "react";
 import {
-  Modal,
-  Pressable,
-  Text,
-  TouchableHighlight,
-  View,
+ Modal,
+ Pressable,
+ Text,
+ TouchableHighlight,
+ View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 
 export interface MemberActionBottomSheetProps {
-  member: MemberResponse | null;
-  team: TeamResponse;
-  isLeader: boolean;
-  currentUserId?: string;
-  onDismiss?: () => void;
-  onSuccess?: () => void;
+ member: MemberResponse | null;
+ team: TeamResponse;
+ isLeader: boolean;
+ currentUserId?: string;
+ onDismiss?: () => void;
+ onSuccess?: () => void;
 }
 
 type ActiveActionModal = "APPOINT" | "REMOVE" | null;
 
 export const MemberActionBottomSheet = forwardRef<
-  BottomSheetModal,
-  MemberActionBottomSheetProps
+ BottomSheetModal,
+ MemberActionBottomSheetProps
 >(
-  (
-    { member, team, isLeader, currentUserId, onDismiss, onSuccess },
-    ref
-  ) => {
-    const theme = useAppTheme();
-    const insets = useSafeAreaInsets();
+ (
+ { member, team, isLeader, currentUserId, onDismiss, onSuccess },
+ ref
+ ) => {
+ const theme = useAppTheme();
+ const insets = useSafeAreaInsets();
 
-    // Quản lý Modal popup xác nhận nổi lên giữa màn hình
-    const [activeModal, setActiveModal] = useState<ActiveActionModal>(null);
+ // Quản lý Modal popup xác nhận nổi lên giữa màn hình
+ const [activeModal, setActiveModal] = useState<ActiveActionModal>(null);
 
-    const transferLeaderMutation = useTransferLeaderMutation();
-    const removeMemberMutation = useRemoveTeamMemberMutation(team.id);
+ const transferLeaderMutation = useTransferLeaderMutation();
+ const removeMemberMutation = useRemoveTeamMemberMutation(team.id);
 
-    const isSelf = Boolean(member && member.memberId === currentUserId);
-    const isMemberLeader = member?.roleInTeam === "LEADER";
-    const isInvited = member?.membershipStatus === "INVITED";
+ const isSelf = Boolean(member && member.memberId === currentUserId);
+ const isMemberLeader = member?.roleInTeam === "LEADER";
+ const isInvited = member?.membershipStatus === "INVITED";
 
-    // Chỉ có Đội trưởng mới được bổ nhiệm hoặc mời ra khỏi đội với thành viên khác
-    const canManage = isLeader && !isSelf && !isMemberLeader;
+ // Chỉ có Đội trưởng mới được bổ nhiệm hoặc mời ra khỏi đội với thành viên khác
+ const canManage = isLeader && !isSelf && !isMemberLeader;
 
-    const renderBackdrop = useCallback(
-      (props: BottomSheetBackdropProps) => (
-        <BottomSheetBackdrop
-          {...props}
-          disappearsOnIndex={-1}
-          appearsOnIndex={0}
-          opacity={0.5}
-          pressBehavior="close"
-        />
-      ),
-      []
-    );
+ const renderBackdrop = useCallback(
+ (props: BottomSheetBackdropProps) => (
+ <BottomSheetBackdrop
+ {...props}
+ disappearsOnIndex={-1}
+ appearsOnIndex={0}
+ opacity={0.5}
+ pressBehavior="close"
+ />
+ ),
+ []
+ );
 
-    const handleCloseSheet = useCallback(() => {
-      if (ref && "current" in ref) {
-        ref.current?.dismiss();
-      }
-    }, [ref]);
+ const handleCloseSheet = useCallback(() => {
+ if (ref && "current" in ref) {
+ ref.current?.dismiss();
+ }
+ }, [ref]);
 
-    const handleDismiss = useCallback(() => {
-      setActiveModal(null);
-      onDismiss?.();
-    }, [onDismiss]);
+ const handleDismiss = useCallback(() => {
+ setActiveModal(null);
+ onDismiss?.();
+ }, [onDismiss]);
 
-    // Xác nhận Bổ nhiệm Đội trưởng
-    const handleConfirmAppointLeader = useCallback(async () => {
-      if (!member) return;
+ // Xác nhận Bổ nhiệm Đội trưởng
+ const handleConfirmAppointLeader = useCallback(async () => {
+ if (!member) return;
 
-      try {
-        await transferLeaderMutation.mutateAsync({
-          teamId: team.id,
-          payload: {
-            newLeaderId: member.memberId,
-          },
-        });
+ try {
+ await transferLeaderMutation.mutateAsync({
+ teamId: team.id,
+ payload: {
+ newLeaderId: member.memberId,
+ },
+ });
 
-        Toast.show({
-          type: "success",
-          text1: "Bổ nhiệm thành công",
-          text2: `Đã bổ nhiệm ${member.fullName} làm Đội trưởng mới.`,
-        });
+ Toast.show({
+ type: "success",
+ text1: "Bổ nhiệm thành công",
+ text2: `Đã bổ nhiệm ${member.fullName} làm Đội trưởng mới.`,
+ });
 
-        setActiveModal(null);
-        handleCloseSheet();
-        onSuccess?.();
-      } catch (error: any) {
-        const err = error as ApiError;
-        Toast.show({
-          type: "error",
-          text1: "Bổ nhiệm thất bại",
-          text2: err.message || "Không thể chuyển giao quyền Đội trưởng.",
-        });
-      }
-    }, [handleCloseSheet, member, onSuccess, team.id, transferLeaderMutation]);
+ setActiveModal(null);
+ handleCloseSheet();
+ onSuccess?.();
+ } catch (error: any) {
+ const err = error as ApiError;
+ Toast.show({
+ type: "error",
+ text1: "Bổ nhiệm thất bại",
+ text2: err.message || "Không thể chuyển giao quyền Đội trưởng.",
+ });
+ }
+ }, [handleCloseSheet, member, onSuccess, team.id, transferLeaderMutation]);
 
-    // Xác nhận Mời ra khỏi đội
-    const handleConfirmRemoveMember = useCallback(async () => {
-      if (!member) return;
+ // Xác nhận Mời ra khỏi đội
+ const handleConfirmRemoveMember = useCallback(async () => {
+ if (!member) return;
 
-      try {
-        await removeMemberMutation.mutateAsync({
-          teamId: team.id,
-          memberId: member.id,
-        });
+ try {
+ await removeMemberMutation.mutateAsync({
+ teamId: team.id,
+ memberId: member.id,
+ });
 
-        Toast.show({
-          type: "success",
-          text1: isInvited ? "Đã thu hồi lời mời" : "Đã xóa thành viên",
-          text2: isInvited
-            ? `Đã thu hồi lời mời tham gia của ${member.fullName}.`
-            : `Đã mời ${member.fullName} rời khỏi đội cứu hộ.`,
-        });
+ Toast.show({
+ type: "success",
+ text1: isInvited ? "Đã thu hồi lời mời" : "Đã xóa thành viên",
+ text2: isInvited
+ ? `Đã thu hồi lời mời tham gia của ${member.fullName}.`
+ : `Đã mời ${member.fullName} rời khỏi đội cứu hộ.`,
+ });
 
-        setActiveModal(null);
-        handleCloseSheet();
-        onSuccess?.();
-      } catch (error: any) {
-        const err = error as ApiError;
-        Toast.show({
-          type: "error",
-          text1: "Thao tác thất bại",
-          text2:
-            err.message ||
-            (isInvited
-              ? "Không thể thu hồi lời mời lúc này."
-              : "Không thể xóa thành viên khỏi đội."),
-        });
-      }
-    }, [handleCloseSheet, isInvited, member, onSuccess, removeMemberMutation, team.id]);
+ setActiveModal(null);
+ handleCloseSheet();
+ onSuccess?.();
+ } catch (error: any) {
+ const err = error as ApiError;
+ Toast.show({
+ type: "error",
+ text1: "Thao tác thất bại",
+ text2:
+ err.message ||
+ (isInvited
+ ? "Không thể thu hồi lời mời lúc này."
+ : "Không thể xóa thành viên khỏi đội."),
+ });
+ }
+ }, [handleCloseSheet, isInvited, member, onSuccess, removeMemberMutation, team.id]);
 
-    if (!member) return null;
+ if (!member) return null;
 
-    return (
-      <>
-        <BottomSheetModal
-          ref={ref}
-          enableDynamicSizing
-          enablePanDownToClose={
-            !transferLeaderMutation.isPending && !removeMemberMutation.isPending
-          }
-          backdropComponent={renderBackdrop}
-          backgroundStyle={{ backgroundColor: theme.colors.surface }}
-          handleIndicatorStyle={{ backgroundColor: theme.colors.border }}
-          onDismiss={handleDismiss}
-        >
-          <BottomSheetView style={{ paddingBottom: insets.bottom + 12 }}>
-            {/* Header thanh tiêu đề */}
-            <View className="flex-row items-center justify-between px-4 pb-3 pt-1 border-b border-border">
-              <Text className="text-base font-bold text-text">
-                Thông tin thành viên
-              </Text>
-              <Pressable
-                onPress={handleCloseSheet}
-                hitSlop={8}
-                style={({ pressed }) => ({
-                  opacity: pressed ? 0.6 : 1,
-                })}
-                className="w-8 h-8 rounded-full items-center justify-center"
-              >
-                <Ionicons name="close" size={20} color={theme.colors.textMuted} />
-              </Pressable>
-            </View>
+ return (
+ <>
+ <BottomSheetModal
+ ref={ref}
+ enableDynamicSizing
+ enablePanDownToClose={
+ !transferLeaderMutation.isPending && !removeMemberMutation.isPending
+ }
+ backdropComponent={renderBackdrop}
+ backgroundStyle={{ backgroundColor: theme.colors.surface }}
+ handleIndicatorStyle={{ backgroundColor: theme.colors.border }}
+ onDismiss={handleDismiss}
+ >
+ <BottomSheetView style={{ paddingBottom: insets.bottom + 12 }}>
+ {/* Header thanh tiêu đề */}
+ <View className="flex-row items-center justify-between px-4 pb-3 pt-1 border-b border-border">
+ <Text className="text-base font-bold text-text">
+ Thông tin thành viên
+ </Text>
+ <Pressable
+ onPress={handleCloseSheet}
+ hitSlop={8}
+ style={({ pressed }) => ({
+ opacity: pressed ? 0.6 : 1,
+ })}
+ className="w-8 h-8 rounded-full items-center justify-center"
+ >
+ <Ionicons name="close" size={20} color={theme.colors.textMuted} />
+ </Pressable>
+ </View>
 
-            {/* Thông tin vắn tắt thành viên: Avatar + Tên + Badge vai trò */}
-            <View className="flex-row items-center px-4 py-3 border-b border-border">
-              <AppImage
-                source={member.avatarUrl}
-                variant="avatar"
-                width={48}
-                height={48}
-                className="mr-3"
-              />
-              <View className="flex-1">
-                <Text
-                  className="text-base font-bold text-text"
-                  numberOfLines={1}
-                >
-                  {member.fullName}
-                </Text>
-                <View className="flex-row items-center gap-2 mt-1">
-                  {isInvited && (
-                    <Badge
-                      label="Chờ phản hồi"
-                      variant="warning"
-                      size="sm"
-                    />
-                  )}
-                  <Badge
-                    label={getRoleLabel(member.roleInTeam)}
-                    variant={
-                      member.roleInTeam === "LEADER" ? "primary" : "neutral"
-                    }
-                    size="sm"
-                  />
-                </View>
-              </View>
-            </View>
+ {/* Thông tin vắn tắt thành viên: Avatar + Tên + Badge vai trò */}
+ <View className="flex-row items-center px-4 py-3 border-b border-border">
+ <AppImage
+ source={member.avatarUrl}
+ variant="avatar"
+ width={48}
+ height={48}
+ className="mr-3"
+ />
+ <View className="flex-1">
+ <Text
+ className="text-base font-bold text-text"
+ numberOfLines={1}
+ >
+ {member.fullName}
+ </Text>
+ <View className="flex-row items-center gap-2 mt-1">
+ {isInvited && (
+ <Badge
+ label="Chờ phản hồi"
+ variant="warning"
+ size="sm"
+ />
+ )}
+ <Badge
+ label={getRoleLabel(member.roleInTeam)}
+ variant={
+ member.roleInTeam === "LEADER" ? "primary" : "neutral"
+ }
+ size="sm"
+ />
+ </View>
+ </View>
+ </View>
 
-            {/* Menu các tùy chọn thao tác với hiệu ứng TouchableHighlight tức thì */}
-            <View className="py-2">
-              {/* 1. Xem thông tin (Có hiệu ứng chạm/hover rõ rệt, nhưng không phản hồi hành động) */}
-              <TouchableHighlight
-                onPress={() => {
-                  // Không thực hiện phản hồi gì theo yêu cầu
-                }}
-                underlayColor={`${theme.colors.border}70`}
-                className="px-5 py-3.5"
-              >
-                <View>
-                  <Text className="text-md font-medium text-text">
-                    Xem thông tin
-                  </Text>
-                </View>
-              </TouchableHighlight>
+ {/* Menu các tùy chọn thao tác với hiệu ứng TouchableHighlight tức thì */}
+ <View className="py-2">
+ {/* 1. Xem thông tin (Có hiệu ứng chạm/hover rõ rệt, nhưng không phản hồi hành động) */}
+ <TouchableHighlight
+ onPress={() => {
+ // Không thực hiện phản hồi gì theo yêu cầu
+ }}
+ underlayColor={`${theme.colors.border}70`}
+ className="px-5 py-3.5"
+ >
+ <View>
+ <Text className="text-md font-medium text-text">
+ Xem thông tin
+ </Text>
+ </View>
+ </TouchableHighlight>
 
-              {/* Các tùy chọn quản lý dành riêng cho Đội trưởng với thành viên khác */}
-              {canManage && (
-                <>
-                  {/* 2. Bổ nhiệm đội trưởng (Chỉ khi đã là thành viên chính thức) */}
-                  {!isInvited && (
-                    <TouchableHighlight
-                      onPress={() => setActiveModal("APPOINT")}
-                      underlayColor={`${theme.colors.border}70`}
-                      className="px-5 py-3.5"
-                    >
-                      <View>
-                        <Text className="text-md font-medium text-text">
-                          Bổ nhiệm đội trưởng
-                        </Text>
-                      </View>
-                    </TouchableHighlight>
-                  )}
+ {/* Các tùy chọn quản lý dành riêng cho Đội trưởng với thành viên khác */}
+ {canManage && (
+ <>
+ {/* 2. Bổ nhiệm đội trưởng (Chỉ khi đã là thành viên chính thức) */}
+ {!isInvited && (
+ <TouchableHighlight
+ onPress={() => setActiveModal("APPOINT")}
+ underlayColor={`${theme.colors.border}70`}
+ className="px-5 py-3.5"
+ >
+ <View>
+ <Text className="text-md font-medium text-text">
+ Bổ nhiệm đội trưởng
+ </Text>
+ </View>
+ </TouchableHighlight>
+ )}
 
-                  {/* 3. Mời ra khỏi đội hoặc Thu hồi lời mời */}
-                  <TouchableHighlight
-                    onPress={() => setActiveModal("REMOVE")}
-                    underlayColor={`${theme.colors.danger}25`}
-                    className="px-5 py-3.5"
-                  >
-                    <View>
-                      <Text
-                        style={{ color: theme.colors.danger }}
-                        className="text-md font-medium"
-                      >
-                        {isInvited ? "Thu hồi lời mời" : "Mời ra khỏi đội"}
-                      </Text>
-                    </View>
-                  </TouchableHighlight>
-                </>
-              )}
-            </View>
-          </BottomSheetView>
-        </BottomSheetModal>
+ {/* 3. Mời ra khỏi đội hoặc Thu hồi lời mời */}
+ <TouchableHighlight
+ onPress={() => setActiveModal("REMOVE")}
+ underlayColor={`${theme.colors.danger}25`}
+ className="px-5 py-3.5"
+ >
+ <View>
+ <Text
+ style={{ color: theme.colors.danger }}
+ className="text-md font-medium"
+ >
+ {isInvited ? "Thu hồi lời mời" : "Mời ra khỏi đội"}
+ </Text>
+ </View>
+ </TouchableHighlight>
+ </>
+ )}
+ </View>
+ </BottomSheetView>
+ </BottomSheetModal>
 
-        {/* Modal popup 1: Xác nhận Bổ nhiệm Đội trưởng (Nổi đè lên trên BottomSheet) */}
-        <Modal
-          visible={activeModal === "APPOINT"}
-          transparent
-          animationType="fade"
-          onRequestClose={() =>
-            !transferLeaderMutation.isPending && setActiveModal(null)
-          }
-        >
-          <View className="flex-1 bg-black/60 items-center justify-center p-4">
-            <View
-              style={{
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-              }}
-              className="w-full max-w-sm rounded-2xl p-5 border shadow-xl"
-            >
-              <Text className="text-base font-bold text-text text-center mb-2">
-                Bổ nhiệm Đội trưởng?
-              </Text>
+ {/* Modal popup 1: Xác nhận Bổ nhiệm Đội trưởng (Nổi đè lên trên BottomSheet) */}
+ <Modal
+ visible={activeModal === "APPOINT"}
+ transparent
+ animationType="fade"
+ onRequestClose={() =>
+ !transferLeaderMutation.isPending && setActiveModal(null)
+ }
+ >
+ <View className="flex-1 bg-black/60 items-center justify-center p-4">
+ <View
+ style={{
+ backgroundColor: theme.colors.surface,
+ borderColor: theme.colors.border,
+ }}
+ className="w-full max-w-sm rounded-2xl p-5 border "
+ >
+ <Text className="text-base font-bold text-text text-center mb-2">
+ Bổ nhiệm Đội trưởng?
+ </Text>
 
-              <Text className="text-xs text-text-muted text-center leading-5 mb-5">
-                Bạn có chắc chắn muốn chuyển giao vai trò Đội trưởng cho{" "}
-                <Text className="font-bold text-primary">
-                  {member.fullName}
-                </Text>
-                ? Sau khi chuyển giao, bạn sẽ trở thành thành viên thường và
-                người này sẽ nắm toàn quyền quản lý đội.
-              </Text>
+ <Text className="text-xs text-text-muted text-center leading-5 mb-5">
+ Bạn có chắc chắn muốn chuyển giao vai trò Đội trưởng cho{" "}
+ <Text className="font-bold text-primary">
+ {member.fullName}
+ </Text>
+ ? Sau khi chuyển giao, bạn sẽ trở thành thành viên thường và
+ người này sẽ nắm toàn quyền quản lý đội.
+ </Text>
 
-              <View className="flex-row gap-3">
-                <Button
-                  title="Hủy"
-                  variant="outline"
-                  onPress={() => setActiveModal(null)}
-                  disabled={transferLeaderMutation.isPending}
-                  className="flex-1"
-                />
-                <Button
-                  title="Xác nhận"
-                  variant="primary"
-                  onPress={handleConfirmAppointLeader}
-                  loading={transferLeaderMutation.isPending}
-                  disabled={transferLeaderMutation.isPending}
-                  className="flex-1"
-                />
-              </View>
-            </View>
-          </View>
-        </Modal>
+ <View className="flex-row gap-3">
+ <Button
+ title="Hủy"
+ variant="outline"
+ onPress={() => setActiveModal(null)}
+ disabled={transferLeaderMutation.isPending}
+ className="flex-1"
+ />
+ <Button
+ title="Xác nhận"
+ variant="primary"
+ onPress={handleConfirmAppointLeader}
+ loading={transferLeaderMutation.isPending}
+ disabled={transferLeaderMutation.isPending}
+ className="flex-1"
+ />
+ </View>
+ </View>
+ </View>
+ </Modal>
 
-        {/* Modal popup 2: Xác nhận Mời ra khỏi đội hoặc Thu hồi lời mời */}
-        <Modal
-          visible={activeModal === "REMOVE"}
-          transparent
-          animationType="fade"
-          onRequestClose={() =>
-            !removeMemberMutation.isPending && setActiveModal(null)
-          }
-        >
-          <View className="flex-1 bg-black/60 items-center justify-center p-4">
-            <View
-              style={{
-                backgroundColor: theme.colors.surface,
-                borderColor: theme.colors.border,
-              }}
-              className="w-full max-w-sm rounded-2xl p-5 border shadow-xl"
-            >
-              <Text className="text-base font-bold text-text text-center mb-2">
-                {isInvited ? "Thu hồi lời mời?" : "Mời ra khỏi đội?"}
-              </Text>
+ {/* Modal popup 2: Xác nhận Mời ra khỏi đội hoặc Thu hồi lời mời */}
+ <Modal
+ visible={activeModal === "REMOVE"}
+ transparent
+ animationType="fade"
+ onRequestClose={() =>
+ !removeMemberMutation.isPending && setActiveModal(null)
+ }
+ >
+ <View className="flex-1 bg-black/60 items-center justify-center p-4">
+ <View
+ style={{
+ backgroundColor: theme.colors.surface,
+ borderColor: theme.colors.border,
+ }}
+ className="w-full max-w-sm rounded-2xl p-5 border "
+ >
+ <Text className="text-base font-bold text-text text-center mb-2">
+ {isInvited ? "Thu hồi lời mời?" : "Mời ra khỏi đội?"}
+ </Text>
 
-              <Text className="text-xs text-text-muted text-center leading-5 mb-5">
-                {isInvited ? (
-                  <>
-                    Bạn có chắc chắn muốn thu hồi lời mời tham gia của{" "}
-                    <Text className="font-bold text-danger">
-                      {member.fullName}
-                    </Text>{" "}
-                    không?
-                  </>
-                ) : (
-                  <>
-                    Bạn có chắc chắn muốn mời{" "}
-                    <Text className="font-bold text-danger">
-                      {member.fullName}
-                    </Text>{" "}
-                    rời khỏi đội cứu hộ này không? Thao tác này không thể hoàn tác.
-                  </>
-                )}
-              </Text>
+ <Text className="text-xs text-text-muted text-center leading-5 mb-5">
+ {isInvited ? (
+ <>
+ Bạn có chắc chắn muốn thu hồi lời mời tham gia của{" "}
+ <Text className="font-bold text-danger">
+ {member.fullName}
+ </Text>{" "}
+ không?
+ </>
+ ) : (
+ <>
+ Bạn có chắc chắn muốn mời{" "}
+ <Text className="font-bold text-danger">
+ {member.fullName}
+ </Text>{" "}
+ rời khỏi đội cứu hộ này không? Thao tác này không thể hoàn tác.
+ </>
+ )}
+ </Text>
 
-              <View className="flex-row gap-3">
-                <Button
-                  title="Hủy"
-                  variant="outline"
-                  onPress={() => setActiveModal(null)}
-                  disabled={removeMemberMutation.isPending}
-                  className="flex-1"
-                />
-                <Button
-                  title={isInvited ? "Thu hồi" : "Mời ra khỏi đội"}
-                  variant="primary"
-                  onPress={handleConfirmRemoveMember}
-                  loading={removeMemberMutation.isPending}
-                  disabled={removeMemberMutation.isPending}
-                  style={{ backgroundColor: theme.colors.danger }}
-                  className="flex-1"
-                />
-              </View>
-            </View>
-          </View>
-        </Modal>
-      </>
-    );
-  }
+ <View className="flex-row gap-3">
+ <Button
+ title="Hủy"
+ variant="outline"
+ onPress={() => setActiveModal(null)}
+ disabled={removeMemberMutation.isPending}
+ className="flex-1"
+ />
+ <Button
+ title={isInvited ? "Thu hồi" : "Mời ra khỏi đội"}
+ variant="primary"
+ onPress={handleConfirmRemoveMember}
+ loading={removeMemberMutation.isPending}
+ disabled={removeMemberMutation.isPending}
+ style={{ backgroundColor: theme.colors.danger }}
+ className="flex-1"
+ />
+ </View>
+ </View>
+ </View>
+ </Modal>
+ </>
+ );
+ }
 );
 
 MemberActionBottomSheet.displayName = "MemberActionBottomSheet";

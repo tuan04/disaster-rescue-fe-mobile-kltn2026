@@ -17,11 +17,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { useEffect } from "react";
 
-import { StatusBar, useColorScheme, View } from "react-native";
+import { StatusBar, useColorScheme, View, Appearance } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import { Provider, useDispatch, useSelector } from "react-redux";
+import { getStoredTheme } from "@/helpers/themeStorage";
+import { setTheme, syncSystemTheme } from "@/store/themeSlice";
 import "../global.css";
 
 const queryClient = new QueryClient();
@@ -39,8 +41,8 @@ export default function RootLayout() {
 }
 
 function RootNavigator() {
-  const colorScheme = useColorScheme();
-  const currentTheme = colorScheme === "dark" ? DarkTheme : LightTheme;
+  const isDark = useSelector((state: RootState) => state.theme?.isDark ?? false);
+  const currentTheme = isDark ? DarkTheme : LightTheme;
   const dispatch = useDispatch<AppDispatch>();
   const router = useRouter();
   const segments = useSegments();
@@ -48,6 +50,27 @@ function RootNavigator() {
   const isAuthenticated = useSelector(
     (state: RootState) => state.auth?.isAuthenticated,
   );
+
+  // Khởi tạo và khôi phục lựa chọn giao diện sáng/tối từ storage
+  useEffect(() => {
+    const bootstrapTheme = async () => {
+      const savedTheme = await getStoredTheme();
+      if (savedTheme) {
+        dispatch(setTheme(savedTheme));
+      }
+    };
+    bootstrapTheme();
+  }, [dispatch]);
+
+  // Lắng nghe thay đổi theme từ hệ điều hành nếu người dùng để theo hệ thống
+  useEffect(() => {
+    const sub = Appearance.addChangeListener(({ colorScheme: newScheme }) => {
+      if (newScheme === "dark" || newScheme === "light") {
+        dispatch(syncSystemTheme(newScheme));
+      }
+    });
+    return () => sub.remove();
+  }, [dispatch]);
 
   // Kích hoạt duy nhất 1 Foreground Location Watcher toàn cục
   useForegroundLocationWatcher();
@@ -127,12 +150,12 @@ function RootNavigator() {
     <SafeAreaProvider>
       <BottomSheetModalProvider>
         <StatusBar
-          barStyle={colorScheme === "dark" ? "light-content" : "dark-content"}
+          barStyle={isDark ? "light-content" : "dark-content"}
         />
 
         <View
           className={
-            colorScheme === "dark"
+            isDark
               ? "dark flex-1 bg-background"
               : "flex-1 bg-background"
           }
