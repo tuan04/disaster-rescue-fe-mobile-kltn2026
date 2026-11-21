@@ -1,16 +1,14 @@
 import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import PendingAssignmentCard from "@/components/pending-assignment/PendingAssignmentCard";
-import PendingAssignmentDetailBottomSheet from "@/components/pending-assignment/PendingAssignmentDetailBottomSheet";
+import { PendingAssignmentDetailBottomSheet } from "@/components/pending-assignment/PendingAssignmentDetailBottomSheet";
 import RejectAssignmentModal from "@/components/pending-assignment/RejectAssignmentModal";
 import { useAppTheme } from "@/constants/theme";
 import { saveActiveMission } from "@/database";
 import { makePhoneCall } from "@/helpers/phone";
 import { calculateDistanceKm } from "@/helpers/route";
-import {
-  ACTIVE_MISSION_QUERY_KEY,
-  useActiveMission,
-} from "@/hooks/useActiveMission";
+import { useActiveMission } from "@/hooks/useActiveMission";
+import { assignmentQueryKeys } from "@/hooks/queries";
 import { useLocation } from "@/hooks/useLocation";
 import {
   acceptAssignedRescue,
@@ -42,13 +40,9 @@ type FilterLevel = EmergencyLevel | "ALL";
 export default function PendingAssignmentsScreen() {
   const theme = useAppTheme();
   const { coords } = useLocation();
-  const { activeMission } = useActiveMission();
+  const { activeMission, teamId } = useActiveMission();
 
-  // Lấy teamId trực tiếp từ UserInfoResponse (Redux state.auth.user)
   const auth = useSelector((state: RootState) => state.auth);
-  const teamId = auth?.user?.teamId;
-
-  console.log("teamId", teamId);
 
   const [levelFilter, setLevelFilter] = useState<FilterLevel>("ALL");
   const [selectedItem, setSelectedItem] = useState<MapPointDetailRes | null>(
@@ -180,10 +174,10 @@ export default function PendingAssignmentsScreen() {
       if (!teamId) {
         throw new Error("Không tìm thấy thông tin đội cứu hộ của bạn");
       }
-      await acceptAssignedRescue(teamId, item.id);
-      return item;
+      const { data: assignment } = await acceptAssignedRescue(teamId, item.id);
+      return { item, assignment };
     },
-    onSuccess: async (item) => {
+    onSuccess: async ({ item, assignment }) => {
       Toast.show({
         type: "success",
         text1: "Tiếp nhận thành công!",
@@ -207,7 +201,7 @@ export default function PendingAssignmentsScreen() {
           routeData = await getRoute(
             coords.latitude,
             coords.longitude,
-            item.id,
+            assignment.requestId,
           );
         } catch (routeErr) {
           console.warn("[pending-assignments] Lỗi tính lộ trình:", routeErr);
@@ -217,8 +211,9 @@ export default function PendingAssignmentsScreen() {
       // Lưu ca cứu hộ vào SQLite để hỗ trợ offline và load tức thì trên màn hình dẫn đường
       try {
         await saveActiveMission({
-          id: item.id,
-          requestId: item.id,
+          id: assignment.id,
+          requestId: assignment.requestId,
+          campaignTeamId: assignment.campaignTeamId,
           targetLatitude: item.latitude,
           targetLongitude: item.longitude,
           address: item.address,
@@ -226,7 +221,7 @@ export default function PendingAssignmentsScreen() {
             item.pointType === "SOS" ? item.detail.reporterPhone : null,
           routeData,
         });
-        queryClient.invalidateQueries({ queryKey: ACTIVE_MISSION_QUERY_KEY });
+        queryClient.invalidateQueries({ queryKey: assignmentQueryKeys.localActive });
       } catch (e) {
         console.warn("[pending-assignments] Lỗi lưu SQLite active mission:", e);
       }
