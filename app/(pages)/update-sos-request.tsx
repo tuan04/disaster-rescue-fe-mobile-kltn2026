@@ -4,7 +4,8 @@ import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import ReliefSupplySelector from "@/components/sos/ReliefSupplySelector";
 import { useAppTheme } from "@/constants/theme";
-import { useUpdateSOSMutation } from "@/hooks/queries";
+import { useConfirmSOSSafeMutation, useUpdateSOSMutation } from "@/hooks/queries";
+import { useNetInfo } from "@react-native-community/netinfo";
 import { Ionicons } from "@expo/vector-icons";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { router, useLocalSearchParams } from "expo-router";
@@ -45,6 +46,9 @@ type UpdateSOSFormValues = yup.InferType<typeof updateSOSSchema>;
 export default function UpdateSOSRequestScreen() {
   const theme = useAppTheme();
   const updateMutation = useUpdateSOSMutation();
+  const { mutateAsync: confirmSafe, isPending: isMarkingSafe } = useConfirmSOSSafeMutation();
+  const { isConnected, isInternetReachable } = useNetInfo();
+  const isOffline = isConnected === false || isInternetReachable === false;
 
   // Nhận params từ router
   const params = useLocalSearchParams<{
@@ -56,6 +60,7 @@ export default function UpdateSOSRequestScreen() {
     latitude: string;
     longitude: string;
     rescueStatus: string;
+    syncStatus: string;
   }>();
 
   const serverId = params.serverId ?? "";
@@ -71,7 +76,7 @@ export default function UpdateSOSRequestScreen() {
   });
 
   const [isSaving, setIsSaving] = useState(false);
-  const [isMarkingSafe, setIsMarkingSafe] = useState(false);
+
 
   // ─── Form ───────────────────────────────────────────────────────────────
   const {
@@ -161,7 +166,7 @@ export default function UpdateSOSRequestScreen() {
     }
   };
 
-  // ─── Báo an toàn (Lưu SQLite trước -> Đồng bộ khi có mạng) ──────────────
+  // Báo an toàn trực tiếp với máy chủ.
   const handleMarkSafe = useCallback(() => {
     Alert.alert(
       "Báo an toàn",
@@ -172,51 +177,37 @@ export default function UpdateSOSRequestScreen() {
           text: "Xác nhận an toàn",
           style: "default",
           onPress: async () => {
-            setIsMarkingSafe(true);
             try {
-              const result = await updateMutation.mutateAsync({
-                localId,
-                serverId: serverId || null,
-                status: "SAFE",
+              const { savedLocally } = await confirmSafe(localId);
+              Toast.show({
+                type: savedLocally ? "success" : "info",
+                text1: "Máy chủ đã ghi nhận bạn an toàn",
+                text2: savedLocally
+                  ? "Trạng thái yêu cầu cứu hộ đã được cập nhật."
+                  : "Chưa lưu được trạng thái mới vào lịch sử trên thiết bị.",
+                visibilityTime: 5000,
               });
-
-              if (result.mode === "ONLINE") {
-                Toast.show({
-                  type: "success",
-                  text1: "🎉 Đã báo an toàn!",
-                  text2:
-                    "Rất vui khi bạn đã an toàn. Yêu cầu cứu hộ đã được đóng lại trên hệ thống.",
-                  visibilityTime: 5000,
-                });
-              } else {
-                Toast.show({
-                  type: "info",
-                  text1: "Đã ghi nhận an toàn trên máy",
-                  text2:
-                    "Không có kết nối mạng. Trạng thái an toàn đã được lưu trên máy và sẽ tự động gửi lên máy chủ khi có mạng trở lại.",
-                  visibilityTime: 5000,
-                });
-              }
               router.back();
-            } catch (error: any) {
+            } catch (error) {
               Toast.show({
                 type: "error",
-                text1: "Báo an toàn thất bại",
-                text2: error?.message ?? "Vui lòng thử lại.",
+                text1: "Chưa xác nhận được trạng thái an toàn",
+                text2: error instanceof Error ? error.message : "Vui lòng thử lại.",
               });
-            } finally {
-              setIsMarkingSafe(false);
             }
           },
         },
       ],
       { cancelable: true },
     );
-  }, [localId, serverId, updateMutation]);
+  }, [localId, confirmSafe]);
 
   const isLoading = isSaving || isMarkingSafe || updateMutation.isPending;
   const isSafeAlready =
     rescueStatus === "SAFE" || rescueStatus === "COMPLETED";
+
+  const canConfirmSafe = !isSafeAlready ||
+    (rescueStatus === "SAFE" && !!params.syncStatus && params.syncStatus !== "SYNCED");
 
   return (
     <KeyboardAvoidingView
@@ -236,7 +227,7 @@ export default function UpdateSOSRequestScreen() {
       >
 
         {/* ── Trạng thái hiện tại ── */}
-        {isSafeAlready && (
+        {!canConfirmSafe && (
           <View className="mb-4 flex-row items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60">
             <Ionicons
               name="checkmark-circle"
@@ -250,7 +241,7 @@ export default function UpdateSOSRequestScreen() {
         )}
 
         {/* ── Báo an toàn ── */}
-        {!isSafeAlready && (
+        {canConfirmSafe && (
           <View className="mb-5 p-3.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40">
             <View className="flex-row items-start gap-2.5 mb-3">
               <Ionicons
@@ -264,8 +255,9 @@ export default function UpdateSOSRequestScreen() {
                   Bạn đã an toàn?
                 </Text>
                 <Text className="text-xs leading-4 text-emerald-700 dark:text-emerald-300">
-                  Nhấn nút bên dưới để thông báo cho đội cứu hộ biết bạn đã
-                  được đưa đến nơi an toàn và kết thúc yêu cầu cứu hộ.
+                  {isOffline
+                    ? "Bạn đang ngoại tuyến. Hãy kết nối Internet để báo an toàn."
+                    : "Xác nhận để thông báo cho đội cứu hộ và kết thúc yêu cầu."}
                 </Text>
               </View>
             </View>
@@ -273,7 +265,7 @@ export default function UpdateSOSRequestScreen() {
               title={isMarkingSafe ? "Đang xử lý..." : "TÔI ĐÃ AN TOÀN"}
               variant="outline"
               loading={isMarkingSafe}
-              disabled={isLoading}
+              disabled={isLoading || isOffline}
               onPress={handleMarkSafe}
               className="border-emerald-500 dark:border-emerald-600"
             />

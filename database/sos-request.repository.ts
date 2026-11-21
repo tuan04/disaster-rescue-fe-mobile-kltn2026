@@ -137,20 +137,26 @@ export async function getSOSRequestByLocalId(
 export async function getPendingSOSRequests(): Promise<MySOSRequestEntity[]> {
   const db = await getDatabaseAsync();
   return await db.getAllAsync<MySOSRequestEntity>(
-    "SELECT * FROM my_sos_requests WHERE sync_status IN ('PENDING', 'FAILED') ORDER BY created_at ASC",
+    `SELECT * FROM my_sos_requests
+     WHERE sync_status IN ('PENDING', 'FAILED')
+       AND (server_id IS NULL OR rescue_status <> 'SAFE')
+     ORDER BY created_at ASC`,
   );
 }
 
 /**
  * Đánh dấu bản ghi đang trong quá trình đồng bộ (SYNCING)
  */
-export async function markSOSRequestSyncing(localId: string): Promise<void> {
+export async function markSOSRequestSyncing(localId: string): Promise<boolean> {
   const db = await getDatabaseAsync();
   const now = Date.now();
-  await db.runAsync(
-    "UPDATE my_sos_requests SET sync_status = 'SYNCING', updated_at = ? WHERE local_id = ?",
+  const result = await db.runAsync(
+    `UPDATE my_sos_requests SET sync_status = 'SYNCING', updated_at = ?
+     WHERE local_id = ? AND sync_status IN ('PENDING', 'FAILED')
+       AND (server_id IS NULL OR rescue_status <> 'SAFE')`,
     [now, localId],
   );
+  return result.changes > 0;
 }
 
 /**
@@ -159,6 +165,7 @@ export async function markSOSRequestSyncing(localId: string): Promise<void> {
 export async function markSOSRequestSynced(
   localId: string,
   serverId: string,
+  rescueStatus?: SOSRescueStatus,
 ): Promise<void> {
   const db = await getDatabaseAsync();
   const now = Date.now();
@@ -168,9 +175,10 @@ export async function markSOSRequestSynced(
          server_id = ?, 
          synced_at = ?, 
          error_message = NULL,
+         rescue_status = COALESCE(?, rescue_status),
          updated_at = ? 
      WHERE local_id = ?`,
-    [serverId, now, now, localId],
+    [serverId, now, rescueStatus ?? null, now, localId],
   );
 }
 

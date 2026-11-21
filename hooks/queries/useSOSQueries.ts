@@ -5,6 +5,7 @@ import {
   type MySOSRequestEntity,
 } from "@/database/sos-request.repository";
 import {
+  confirmSOSSafe,
   submitSOSRequest,
   submitSOSUpdate,
   type SubmitSOSResult,
@@ -49,10 +50,21 @@ export function useActiveSyncedSOSQuery(options?: {
   });
 }
 
-/**
- * Mutation cập nhật yêu cầu cứu hộ SOS (Offline-First: Lưu SQLite trước -> Đồng bộ khi có mạng)
- * Hỗ trợ cả cập nhật thông tin và báo an toàn (status: "SAFE")
- */
+export function useConfirmSOSSafeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    networkMode: "always",
+    retry: false,
+    mutationFn: confirmSOSSafe,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: sosQueryKeys.all });
+      queryClient.invalidateQueries({ queryKey: sosQueryKeys.activeSynced });
+      queryClient.invalidateQueries({ queryKey: ["mapPoints"] });
+    },
+  });
+}
+
+/** Cập nhật số điện thoại và nội dung, hỗ trợ lưu ngoại tuyến. */
 export function useUpdateSOSMutation() {
   const queryClient = useQueryClient();
 

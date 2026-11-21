@@ -4,7 +4,6 @@ import ChangePasswordModal from "@/components/settings/ChangePasswordModal";
 import SettingItem from "@/components/settings/SettingItem";
 import SettingSection from "@/components/settings/SettingSection";
 import UpgradeRescuerModal from "@/components/settings/UpgradeRescuerModal";
-import UserProfileModal from "@/components/settings/UserProfileModal";
 import { ColorTokens, useTheme } from "@/constants/theme";
 import { clearTokens, getAccessToken, getRefreshToken } from "@/helpers/secureStore";
 import { useMyProfileQuery } from "@/hooks/queries/useUserQueries";
@@ -48,7 +47,6 @@ export default function Setting() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const upgradeSheetRef = useRef<BottomSheetModal>(null);
-  const profileSheetRef = useRef<BottomSheetModal>(null);
   const changePasswordSheetRef = useRef<BottomSheetModal>(null);
 
   const handleToggleTheme = (val: boolean) => {
@@ -79,7 +77,7 @@ export default function Setting() {
     }
   };
 
-  const handleOpenProfileModal = () => {
+  const handleOpenProfile = () => {
     if (!isAuthenticated) {
       Alert.alert(
         "Yêu cầu đăng nhập",
@@ -91,7 +89,7 @@ export default function Setting() {
       );
       return;
     }
-    profileSheetRef.current?.present();
+    router.push("/(pages)/profile");
   };
 
   const handleOpenUpgradeModal = () => {
@@ -180,11 +178,10 @@ export default function Setting() {
         </View>
       )}
 
-      {/* User Info Card (nếu đã đăng nhập) - Chạm vào để mở Profile Modal */}
       {isAuthenticated && (
         <TouchableOpacity
           activeOpacity={0.7}
-          onPress={handleOpenProfileModal}
+          onPress={handleOpenProfile}
           className="mb-5 p-4 bg-surface rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm flex-row items-center"
         >
           <View
@@ -250,7 +247,7 @@ export default function Setting() {
             title="Profile"
             subtitle="Xem & chỉnh sửa thông tin cá nhân"
             type="link"
-            onPress={handleOpenProfileModal}
+            onPress={handleOpenProfile}
           />
 
           {/* Trạng thái nâng cấp cứu hộ — chỉ dành cho CITIZEN */}
@@ -415,9 +412,6 @@ export default function Setting() {
 
       {/* Upgrade Rescuer BottomSheetModal — chỉ mount khi đã đăng nhập */}
       {isAuthenticated && <UpgradeRescuerModal ref={upgradeSheetRef} />}
-
-      {/* User Profile BottomSheetModal — chỉ mount khi đã đăng nhập */}
-      {isAuthenticated && <UserProfileModal ref={profileSheetRef} />}
 
       {/* Change Password BottomSheetModal — chỉ mount khi đã đăng nhập */}
       {isAuthenticated && <ChangePasswordModal ref={changePasswordSheetRef} />}
