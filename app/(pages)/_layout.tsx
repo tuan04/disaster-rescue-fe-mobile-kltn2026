@@ -19,6 +19,7 @@ export default function PagesLayout() {
       <Stack.Screen name="rescue-team" />
       <Stack.Screen name="team-inventory" />
       <Stack.Screen name="team-invitations" />
+      <Stack.Screen name="profile" />
     </Stack>
   );
 }
