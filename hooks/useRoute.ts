@@ -1,6 +1,6 @@
 import {
   calculateEtaTime,
-  calculatePolylineDistanceMeters,
+  indexRoute,
   formatDuration,
   formatRouteDistance,
   getRemainingRouteCoordinates,
@@ -54,48 +54,16 @@ export function useRoute({
   currentLng,
   includeCurrentLocation = true,
 }: UseRouteOptions): UseRouteReturn {
-  const lastNearestIndexRef = useRef<number>(0);
-  const prevCoordinatesRef = useRef<number[][] | null>(null);
+  const route = useMemo(() => indexRoute(routeCoordinates ?? []), [routeCoordinates]);
+  const previous = useRef<{ route: typeof route; index: number } | null>(null);
+  const { remainingCoordinates, nearestIndex, distance } = useMemo(() => {
+    const lastIndex = previous.current?.route === route ? previous.current.index : 0;
+    return getRemainingRouteCoordinates(route, currentLat, currentLng, lastIndex, includeCurrentLocation);
+  }, [route, currentLat, currentLng, includeCurrentLocation]);
 
-  // Reset index khi tuyến đường thay đổi (ví dụ khi gọi lại API định tuyến mới)
   useEffect(() => {
-    if (routeCoordinates !== prevCoordinatesRef.current) {
-      lastNearestIndexRef.current = 0;
-      prevCoordinatesRef.current = routeCoordinates ?? null;
-    }
-  }, [routeCoordinates]);
-
-  // 1. Cắt ngắn lộ trình theo vị trí hiện tại
-  const { remainingCoordinates, nearestIndex } = useMemo(() => {
-    if (!routeCoordinates || routeCoordinates.length === 0) {
-      return { remainingCoordinates: [], nearestIndex: 0 };
-    }
-
-    if (
-      typeof currentLat !== "number" ||
-      typeof currentLng !== "number" ||
-      isNaN(currentLat) ||
-      isNaN(currentLng)
-    ) {
-      return {
-        remainingCoordinates: routeCoordinates,
-        nearestIndex: lastNearestIndexRef.current,
-      };
-    }
-
-    return getRemainingRouteCoordinates(
-      routeCoordinates,
-      currentLat,
-      currentLng,
-      lastNearestIndexRef.current,
-      includeCurrentLocation,
-    );
-  }, [routeCoordinates, currentLat, currentLng, includeCurrentLocation]);
-
-  // Lưu lại điểm gần nhất để đảm bảo tuyến đường chỉ tiến lên phía trước, không nhảy lùi
-  useEffect(() => {
-    lastNearestIndexRef.current = nearestIndex;
-  }, [nearestIndex]);
+    previous.current = { route, index: nearestIndex };
+  }, [route, nearestIndex]);
 
   // 2. GeoJSON Feature của tuyến đường còn lại
   const remainingRouteGeoJSON = useMemo(() => {
@@ -110,13 +78,7 @@ export function useRoute({
     };
   }, [remainingCoordinates]);
 
-  // 3. Tính cự ly còn lại thực tế (mét)
-  const remainingDistance = useMemo(() => {
-    if (remainingCoordinates && remainingCoordinates.length >= 2) {
-      return calculatePolylineDistanceMeters(remainingCoordinates);
-    }
-    return initialDistance ?? 0;
-  }, [remainingCoordinates, initialDistance]);
+  const remainingDistance = remainingCoordinates.length >= 2 ? distance : (initialDistance ?? 0);
 
   // 4. Tính thời gian di chuyển còn lại (giây)
   const remainingDuration = useMemo(() => {
