@@ -9,6 +9,7 @@ import SentInvitationCard from "@/components/rescue-team/SentInvitationCard";
 import TeamInvitationCard from "@/components/rescue-team/TeamInvitationCard";
 import { getRoleLabel } from "@/constants/rescueTeam";
 import { useAppTheme } from "@/constants/theme";
+import {Pressable} from "react-native"; 
 import {
   useAcceptTeamInvitationMutation,
   useApproveJoinRequestMutation,
@@ -40,7 +41,7 @@ export type InvitationTab = "RECEIVED" | "SENT";
 export default function TeamInvitationsScreen() {
   const theme = useAppTheme();
   const [activeTab, setActiveTab] = useState<InvitationTab>("RECEIVED");
-  const { user } = useSelector((state: RootState) => state.auth);
+  const { user, isAuthenticated } = useSelector((state: RootState) => state.auth);
 
   // Modals xác nhận cho Cứu hộ viên
   const [invitationToDecline, setInvitationToDecline] =
@@ -501,6 +502,59 @@ export default function TeamInvitationsScreen() {
     : isRefetchingMyInvitations;
 
   const handleRefresh = isLeader ? refetchMembers : refetchMyInvitations;
+
+  // CITIZEN không có quyền truy cập trang lời mời tham gia đội
+  if (!isAuthenticated || user?.role === "CITIZEN") {
+    const isCitizen = isAuthenticated && user?.role === "CITIZEN";
+    return (
+      <ScreenContainer
+        scrollable={false}
+        className="flex-1 bg-background"
+        header={
+          <Header
+            title="Lời mời tham gia đội"
+            showBackButton={true}
+            onBackPress={() => router.back()}
+          />
+        }
+      >
+        <View className="flex-1 items-center justify-center p-6">
+          <View className="h-20 w-20 items-center justify-center rounded-full bg-amber-500/10 mb-4">
+            <Ionicons
+              name={isCitizen ? "people-outline" : "lock-closed-outline"}
+              size={42}
+              color="#f59e0b"
+            />
+          </View>
+          <Text className="text-lg font-bold text-text text-center">
+            {isCitizen ? "Không có quyền truy cập" : "Yêu cầu đăng nhập"}
+          </Text>
+          <Text className="mt-2 text-center text-xs text-textMuted leading-5 px-4">
+            {isCitizen
+              ? "Tính năng lời mời và quản lý đội chỉ dành cho tài khoản Cứu hộ viên hoặc Đội trưởng. Bạn có thể nâng cấp tài khoản trong mục Cài đặt."
+              : "Bạn cần đăng nhập với vai trò cứu hộ viên để xem và quản lý các lời mời tham gia đội cứu hộ."}
+          </Text>
+          <Pressable
+            onPress={() =>
+              isCitizen
+                ? router.push("/(app)/setting")
+                : router.push("/(auth)/login")
+            }
+            className="mt-6 flex-row items-center rounded-xl bg-primary px-5 py-3 active:opacity-85"
+          >
+            <Ionicons
+              name={isCitizen ? "settings-outline" : "log-in-outline"}
+              size={18}
+              color="#ffffff"
+            />
+            <Text className="ml-2 text-xs font-bold text-white">
+              {isCitizen ? "Nâng cấp tài khoản" : "Đăng nhập ngay"}
+            </Text>
+          </Pressable>
+        </View>
+      </ScreenContainer>
+    );
+  }
 
   return (
     <ScreenContainer

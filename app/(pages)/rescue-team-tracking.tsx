@@ -216,6 +216,7 @@ export default function RescueTeamTrackingScreen() {
     teamLocation,
   ]);
 
+
   // Ưu tiên góc bám theo xe cứu hộ, nếu chưa có xe thì căn chỉnh về điểm cứu hộ
   const handleRecenter = useCallback(() => {
     if (!cameraRef.current) return;
@@ -314,7 +315,7 @@ export default function RescueTeamTrackingScreen() {
       >
         <Pressable
           onPress={() => router.back()}
-          className="h-10 w-10 items-center justify-center rounded-full bg-white/95 dark:bg-slate-800/95 shadow-lg border border-slate-200 dark:border-slate-700 active:opacity-75"
+          className="h-10 w-10 items-center justify-center rounded-full bg-white/95 dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700 active:opacity-75"
         >
           <Ionicons name="arrow-back" size={20} color="#0f172a" />
         </Pressable>
@@ -329,14 +330,14 @@ export default function RescueTeamTrackingScreen() {
           <View pointerEvents="box-none" className="items-end mb-2.5 mr-1">
             <Pressable
               onPress={handleRecenter}
-              className="h-11 w-11 items-center justify-center rounded-full bg-secondary shadow-xl active:opacity-85"
+              className="h-11 w-11 items-center justify-center rounded-full bg-secondary active:opacity-85"
             >
               <MaterialCommunityIcons name="crosshairs-gps" size={22} color="#ffffff" />
             </Pressable>
           </View>
         )}
 
-        <View className="rounded-md bg-white dark:bg-slate-900 overflow-hidden shadow-2xl border border-slate-100 dark:border-slate-800">
+        <View className="rounded-md bg-white dark:bg-slate-900 overflow-hidden border border-slate-100 dark:border-slate-800">
           {isWaitingForTeam ? (
             <View className="flex-row items-center px-3 py-3">
               <Image
@@ -389,7 +390,7 @@ export default function RescueTeamTrackingScreen() {
                 <Pressable
                   onPress={handleCallLeader}
                   disabled={!leaderPhone}
-                  className={`ml-2.5 h-10 w-10 items-center justify-center rounded-md shadow-sm ${leaderPhone
+                  className={`ml-2.5 h-10 w-10 items-center justify-center rounded-md ${leaderPhone
                     ? "bg-emerald-500 active:bg-emerald-600"
                     : "bg-slate-300 dark:bg-slate-700 opacity-60"
                     }`}

@@ -46,8 +46,12 @@ export const MapPointDetailBottomSheet = React.forwardRef<
 >(({ pointId, onDismiss, snapPoints: customSnapPoints, onRescue, isAccepting = false }, ref) => {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const user = useSelector((state: RootState) => state.auth?.user);
-  const isRescuer = user?.role === "LEADER";
+  const auth = useSelector((state: RootState) => state.auth);
+  const isAuthenticated = auth?.isAuthenticated;
+  const user = auth?.user;
+  const isRescuerOrLeader = Boolean(
+    isAuthenticated && (user?.role === "RESCUER" || user?.role === "LEADER")
+  );
 
   const snapPoints = useMemo(
     () => customSnapPoints || ["60%", "90%"],
@@ -263,9 +267,10 @@ export const MapPointDetailBottomSheet = React.forwardRef<
 
           {(() => {
             const phone = getPhone(detail);
-            const showRescueButton = detail.pointType === "SOS";
             const isPending = detail.pointType === "SOS" && detail.detail.status === "PENDING";
-            const canRescue = isRescuer && isPending && !isAccepting;
+            // Ẩn nút nhận cứu hộ đối với khách chưa đăng nhập và người dân (chỉ hiện cho Đội cứu hộ)
+            const showRescueButton = detail.pointType === "SOS" && isRescuerOrLeader;
+            const canRescue = showRescueButton && isPending && !isAccepting;
 
             if (!phone && !showRescueButton) return null;
 

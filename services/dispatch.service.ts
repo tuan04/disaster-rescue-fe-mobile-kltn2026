@@ -3,9 +3,10 @@ import type {
   GoongPrediction,
   SOSRequestPayload,
   SOSResponse,
+  UpdateSOSRequest,
 } from "@/types/sos";
 import axios from "axios";
-import { post } from "./api";
+import { post, put } from "./api";
 import { ApiResponse } from "@/types/response";
 import * as Location from "expo-location";
 
@@ -28,6 +29,16 @@ export const createSOSRequest = async (
   payload: SOSRequestPayload,
 ): Promise<ApiResponse<SOSResponse>> => {
   return await post<SOSResponse>("/sos-requests", payload);
+};
+
+/**
+ * Cập nhật thông tin yêu cầu cứu hộ SOS
+ * Endpoint: PUT /api/v1/sos-requests
+ */
+export const updateSOSRequest = async (
+  payload: UpdateSOSRequest,
+): Promise<ApiResponse<SOSResponse>> => {
+  return await put<SOSResponse>("/sos-requests", payload);
 };
 
 /**

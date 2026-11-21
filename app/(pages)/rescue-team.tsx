@@ -172,29 +172,42 @@ export default function RescueTeamScreen() {
     return myInvitations.filter((inv) => inv.membershipStatus === "INVITED").length;
   }, [isLeader, teamMembers, myInvitations]);
 
+  const canJoinTeam = Boolean(
+    isAuthenticated && user?.role === "RESCUER" && !myTeam
+  );
+  const canCreateTeam = Boolean(
+    isAuthenticated && user?.role === "LEADER"
+  );
+
+  const canShowInvitations = Boolean(
+    isAuthenticated && (user?.role === "RESCUER" || user?.role === "LEADER")
+  );
+
   const headerRightButtons = (
     <View className="flex-row items-center gap-1">
-      <Pressable
-        onPress={handleOpenInvitations}
-        className="p-2 active:opacity-60 relative"
-        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      >
-        <MaterialCommunityIcons
-          name="email-plus-outline"
-          size={20}
-          color={theme.colors.onPrimary}
-        />
-        {pendingBadgeCount > 0 && (
-          <View
-            style={{ backgroundColor: theme.colors.warning }}
-            className="absolute top-1 right-1 min-w-[15px] h-[15px] rounded-full items-center justify-center px-0.5 border border-primary"
-          >
-            <Text className="text-[9px] font-bold text-white">
-              {pendingBadgeCount > 9 ? "9+" : pendingBadgeCount}
-            </Text>
-          </View>
-        )}
-      </Pressable>
+      {canShowInvitations && (
+        <Pressable
+          onPress={handleOpenInvitations}
+          className="p-2 active:opacity-60 relative"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+        >
+          <MaterialCommunityIcons
+            name="email-plus-outline"
+            size={20}
+            color={theme.colors.onPrimary}
+          />
+          {pendingBadgeCount > 0 && (
+            <View
+              style={{ backgroundColor: theme.colors.warning }}
+              className="absolute top-1 right-1 min-w-[15px] h-[15px] rounded-full items-center justify-center px-0.5 border border-primary"
+            >
+              <Text className="text-[9px] font-bold text-white">
+                {pendingBadgeCount > 9 ? "9+" : pendingBadgeCount}
+              </Text>
+            </View>
+          )}
+        </Pressable>
+      )}
 
       <Pressable
         onPress={handleOpenQR}
@@ -350,7 +363,8 @@ export default function RescueTeamScreen() {
             <RescueTeamCard
               item={item}
               onPress={handleTeamPress}
-              onJoin={handleJoinTeam}
+              onJoin={canJoinTeam ? handleJoinTeam : undefined}
+              showJoinButton={canJoinTeam}
               isJoining={
                 requestJoinTeamMutation.isPending &&
                 requestJoinTeamMutation.variables?.teamId === item.id
@@ -361,16 +375,18 @@ export default function RescueTeamScreen() {
         />
       )}
 
-      <FAB
-        icon="add"
-        onPress={handleCreateTeam}
-        style={{
-          bottom: Math.max(insets.bottom, 16) + 12,
-          right: 16,
-        }}
-        className="absolute"
-        accessibilityLabel="Tạo đội cứu hộ"
-      />
+      {canCreateTeam && (
+        <FAB
+          icon="add"
+          onPress={handleCreateTeam}
+          style={{
+            bottom: Math.max(insets.bottom, 16) + 12,
+            right: 16,
+          }}
+          className="absolute"
+          accessibilityLabel="Tạo đội cứu hộ"
+        />
+      )}
 
       <CreateTeamBottomSheet
         ref={createTeamSheetRef}

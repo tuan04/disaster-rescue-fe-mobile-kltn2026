@@ -1,3 +1,10 @@
+export interface UpdateSOSRequest {
+  id: string;
+  reporterPhone?: string;
+  content?: string;
+  status?: "SAFE";
+}
+
 export interface SOSRequestPayload {
   reporterPhone: string;
   content: string;
