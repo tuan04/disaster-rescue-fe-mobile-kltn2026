@@ -1,9 +1,12 @@
 import {
   clearActiveMission,
+  removeCompletedMission,
+  markMissionCompleted,
+  type ActiveMissionParsed,
   getActiveMission,
   saveActiveMission,
 } from "@/database";
-import { assignmentQueryKeys } from "@/hooks/queries";
+import { assignmentQueryKeys, teamQueryKeys } from "@/hooks/queries";
 import {
   acceptRescueRequest,
   cancelAssignment,
@@ -12,6 +15,7 @@ import {
 import { getRoute } from "@/services/map.service";
 import type { RootState } from "@/store";
 import type { MapPointDetailRes } from "@/types/map";
+import type { TeamResponse } from "@/types/rescueTeam";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
@@ -57,8 +61,14 @@ export function useRescue(props: UseRescueProps = {}) {
       pointId: string;
       leaderId: string;
       detail: MapPointDetailRes;
-    }) => acceptRescueRequest(requestId, leaderId),
+    }) => {
+      return acceptRescueRequest(requestId, leaderId);
+    },
     onSuccess: async (res, { requestId, pointId, leaderId, detail }) => {
+      const cachedTeam = queryClient.getQueryData<TeamResponse | null>(teamQueryKeys.myActiveTeam);
+      if (cachedTeam?.id !== res.data.campaignTeamId) {
+        queryClient.invalidateQueries({ queryKey: teamQueryKeys.myActiveTeam });
+      }
       Toast.show({
         type: "success",
         text1: "Thành công",
@@ -81,6 +91,7 @@ export function useRescue(props: UseRescueProps = {}) {
       try {
         await saveActiveMission({
           id: res?.data?.id,
+          campaignTeamId: res.data.campaignTeamId,
           requestId,
           targetLatitude: detail.latitude,
           targetLongitude: detail.longitude,
@@ -170,12 +181,25 @@ export function useRescue(props: UseRescueProps = {}) {
             text: "Đồng ý hủy",
             style: "destructive",
             onPress: async () => {
-              await clearActiveMission();
+              const queryKey = assignmentQueryKeys.localActive;
+              const currentCache = queryClient.getQueryData<ActiveMissionParsed | null>(queryKey);
+              if (currentCache?.id) markMissionCompleted(currentCache.id, currentCache.request_id);
+
+              await queryClient.cancelQueries({ queryKey, exact: true });
+              queryClient.setQueryData<ActiveMissionParsed | null>(queryKey, null);
+
+              try {
+                await clearActiveMission();
+              } catch (err) {
+                console.warn("[useRescue] Lỗi xóa ca cứu hộ:", err);
+              }
+
               if (typeof onBeforeLeave === "function") {
                 await onBeforeLeave();
               }
               queryClient.invalidateQueries({
                 queryKey: assignmentQueryKeys.localActive,
+                refetchType: "none",
               });
               Toast.show({
                 type: "info",
@@ -198,8 +222,18 @@ export function useRescue(props: UseRescueProps = {}) {
       assignmentId: string;
       onBeforeLeave?: () => Promise<void> | void;
     }) => completeAssignment(assignmentId),
-    onSuccess: async (_, { onBeforeLeave }) => {
+    onSuccess: async (_, { assignmentId, onBeforeLeave }) => {
+      const queryKey = assignmentQueryKeys.localActive;
+      const currentCache = queryClient.getQueryData<ActiveMissionParsed | null>(queryKey);
+
+      // Đánh dấu ca đã hoàn thành để sync ngầm không bao giờ hồi sinh
+      markMissionCompleted(assignmentId, currentCache?.request_id);
+
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData<ActiveMissionParsed | null>(queryKey, null);
+
       try {
+        await removeCompletedMission(assignmentId, currentCache?.request_id);
         await clearActiveMission();
       } catch (err) {
         console.warn("[useRescue] Lỗi dọn dẹp active mission:", err);
@@ -215,6 +249,7 @@ export function useRescue(props: UseRescueProps = {}) {
 
       queryClient.invalidateQueries({
         queryKey: assignmentQueryKeys.localActive,
+        refetchType: "none",
       });
       queryClient.invalidateQueries({
         queryKey: ["mapPoints"],
@@ -304,8 +339,18 @@ export function useRescue(props: UseRescueProps = {}) {
       reason: string;
       onBeforeLeave?: () => Promise<void> | void;
     }) => cancelAssignment(assignmentId, reason),
-    onSuccess: async (_, { onBeforeLeave }) => {
+    onSuccess: async (_, { assignmentId, onBeforeLeave }) => {
+      const queryKey = assignmentQueryKeys.localActive;
+      const currentCache = queryClient.getQueryData<ActiveMissionParsed | null>(queryKey);
+
+      // Đánh dấu ca đã hủy để sync ngầm không hồi sinh lại
+      markMissionCompleted(assignmentId, currentCache?.request_id);
+
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData<ActiveMissionParsed | null>(queryKey, null);
+
       try {
+        await removeCompletedMission(assignmentId, currentCache?.request_id);
         await clearActiveMission();
       } catch (err) {
         console.warn("[useRescue] Lỗi dọn dẹp active mission:", err);
@@ -321,6 +366,7 @@ export function useRescue(props: UseRescueProps = {}) {
 
       queryClient.invalidateQueries({
         queryKey: assignmentQueryKeys.localActive,
+        refetchType: "none",
       });
       queryClient.invalidateQueries({
         queryKey: ["mapPoints"],

@@ -1,6 +1,6 @@
 import { customToastConfig } from "@/components/common/CustomToast";
 import FloatingMissionPiP from "@/components/map/FloatingMissionPiP";
-import { DarkTheme, LightTheme } from "@/constants/theme";
+import { ActiveMissionProvider } from "@/hooks/useActiveMission";
 import { clearTokens, getAccessToken } from "@/helpers/secureStore";
 import { useForegroundLocationWatcher } from "@/hooks/useForegroundLocationWatcher";
 import { useMySOSStatusWatcher } from "@/hooks/useMySOSStatusWatcher";
@@ -17,7 +17,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { useEffect } from "react";
 
-import { StatusBar, useColorScheme, View, Appearance } from "react-native";
+import { StatusBar, View, Appearance } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
@@ -33,7 +33,9 @@ export default function RootLayout() {
     <GestureHandlerRootView className="flex-1">
       <QueryClientProvider client={queryClient}>
         <Provider store={store}>
-          <RootNavigator />
+          <ActiveMissionProvider>
+            <RootNavigator />
+          </ActiveMissionProvider>
         </Provider>
       </QueryClientProvider>
     </GestureHandlerRootView>
@@ -42,7 +44,6 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const isDark = useSelector((state: RootState) => state.theme?.isDark ?? false);
-  const currentTheme = isDark ? DarkTheme : LightTheme;
   const dispatch = useDispatch<AppDispatch>();
   const router = useRouter();
   const segments = useSegments();

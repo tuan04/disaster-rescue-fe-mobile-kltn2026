@@ -1,292 +1,214 @@
 import {
+  type ActiveMissionParsed,
   clearActiveMission,
+  clearSyncedMission,
+  getCompletionVersion,
   getActiveMission as getLocalActiveMission,
+  isMissionRecentlyCompleted,
   saveActiveMission,
+  updateMissionRoute,
+  setLegacyMissionTeam,
 } from "@/database";
 import {
   calculateDistanceMeters,
   decodePolyline,
-  getCoordinatesBounds,
-  snapPointToRoute,
+  findNearbySegment,
 } from "@/helpers/route";
-import Toast from "react-native-toast-message";
+import { usePathname } from "expo-router";
 import {
   assignmentQueryKeys,
   useLocalActiveMissionQuery,
+  useMyActiveTeamQuery,
 } from "@/hooks/queries";
-import { getActiveMission as getBackendActiveMission } from "@/services/assignment.service";
+import { getActiveAssignmentByRequestId, getActiveMission as getBackendActiveMission } from "@/services/assignment.service";
 import { getMapPointDetail, getRoute } from "@/services/map.service";
 import type { RootState } from "@/store";
-import type { RouteResponse } from "@/types/map";
-import type { CameraRef } from "@maplibre/maplibre-react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocationStatus, useUserCoordinates } from "@/hooks/useLocation";
-import { useRoute } from "@/hooks/useRoute";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, createElement, useContext, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSelector } from "react-redux";
 
-let isGlobalSyncing = false;
-let lastSyncedAt = 0;
 const SYNC_THROTTLE_MS = 10000; // Giãn cách tối thiểu 10s giữa các lần tự động sync
 
 // Ngưỡng tính toán tự động tìm lại đường (Automatic Rerouting)
 const OFF_ROUTE_MAX_DISTANCE_METERS = 45; // Lệch quá 45 mét so với tim đường
-const OFF_ROUTE_CONSECUTIVE_COUNT = 3; // Phát hiện lệch ngay lập tức khi ra khỏi đường (phản hồi nhanh)
+const OFF_ROUTE_CONSECUTIVE_COUNT = 3;
 const REROUTE_COOLDOWN_MS = 10000; // Giãn cách tối thiểu 10 giây giữa 2 lần gọi lại API
 
-export const ACTIVE_MISSION_QUERY_KEY = assignmentQueryKeys.localActive;
+type MissionState = {
+  activeMission: ActiveMissionParsed | null;
+  teamId?: string;
+  routeCoordinates: number[][] | null;
+  isRerouting: boolean;
+};
 
-export interface UseActiveMissionOptions {
-  autoSync?: boolean;
-  cameraRef?: React.RefObject<CameraRef | null>;
-  currentLat?: number | null;
-  currentLng?: number | null;
+const MissionContext = createContext<MissionState | null>(null);
+
+export function useActiveMission() {
+  const value = useContext(MissionContext);
+  if (!value) throw new Error("useActiveMission requires ActiveMissionProvider");
+  return value;
 }
 
-export function useActiveMission({
-  autoSync = true,
-  cameraRef,
-  currentLat,
-  currentLng,
-}: UseActiveMissionOptions = {}) {
+export function ActiveMissionProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const coords = useUserCoordinates();
   const { isRealLocation } = useLocationStatus();
 
   const auth = useSelector((state: RootState) => state.auth);
   const isAuthenticated = auth?.isAuthenticated;
-  const teamId = auth?.profile?.volunteerProfile?.teamId;
-  const [isSyncing, setIsSyncing] = useState<boolean>(false);
-
-  // Tọa độ hợp lệ (chỉ nhận GPS thật hoặc prop truyền vào từ ngoài)
-  const isReal = typeof currentLat === "number" || isRealLocation;
-  const effectiveLat =
-    typeof currentLat === "number"
-      ? currentLat
-      : isReal
-        ? (coords?.latitude ?? null)
-        : null;
-  const effectiveLng =
-    typeof currentLng === "number"
-      ? currentLng
-      : isReal
-        ? (coords?.longitude ?? null)
-        : null;
+  const canSyncTeam = isAuthenticated && (auth.user?.role === "RESCUER" || auth.user?.role === "LEADER");
+  const { data: myTeam } = useMyActiveTeamQuery({ enabled: canSyncTeam });
+  const teamId = canSyncTeam ? myTeam?.id : undefined;
+  const currentTeamRef = useRef(teamId);
+  currentTeamRef.current = teamId;
+  const pathname = usePathname();
+  const missionScreen = pathname.endsWith("/mission-navigation") || pathname.endsWith("/pending-assignments");
+  const lastSync = useRef({ teamId: "", time: 0 });
+  const syncing = useRef(new Set<string>());
+  const effectiveLat = isRealLocation ? coords?.latitude : undefined;
+  const effectiveLng = isRealLocation ? coords?.longitude : undefined;
 
   const effectiveLocationRef = useRef({ lat: effectiveLat, lng: effectiveLng });
   effectiveLocationRef.current = { lat: effectiveLat, lng: effectiveLng };
 
   // 1. Luôn ưu tiên đọc dữ liệu cục bộ từ SQLite (Offline-first)
-  const { data: activeMission, isLoading, refetch } = useLocalActiveMissionQuery();
+  const { data: activeMission } = useLocalActiveMissionQuery();
 
   const invalidateActiveMission = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: assignmentQueryKeys.localActive });
   }, [queryClient]);
 
   // 2. Logic đồng bộ dữ liệu với Backend máy chủ
-  const syncActiveMission = useCallback(async (force: boolean = false) => {
+  const syncActiveMission = useCallback(async () => {
     if (!isAuthenticated || !teamId) return;
 
     const now = Date.now();
-    if (!force && (isGlobalSyncing || now - lastSyncedAt < SYNC_THROTTLE_MS)) return;
+    if (syncing.current.has(teamId)) return;
+    if (lastSync.current.teamId === teamId && now - lastSync.current.time < SYNC_THROTTLE_MS) return;
 
-    isGlobalSyncing = true;
-    setIsSyncing(true);
+    syncing.current.add(teamId);
 
     try {
+      // Capture the row before the request so a late empty response cannot clear a new mission.
+      const completionVersion = getCompletionVersion();
+      const localMission = await getLocalActiveMission();
+
+      if (isMissionRecentlyCompleted(localMission?.id, localMission?.request_id)) {
+        await clearActiveMission();
+        invalidateActiveMission();
+        return;
+      }
+
       const activeAssignment = (await getBackendActiveMission(teamId))?.data;
+      if (teamId !== currentTeamRef.current) return;
 
       if (activeAssignment?.status === "ACCEPTED") {
-        const localMission = await getLocalActiveMission();
-        const isRouteReady =
-          localMission?.id === activeAssignment.id &&
-          Boolean(localMission.route?.routes?.[0]?.legs?.length);
-
-        if (!isRouteReady) {
+        if (activeAssignment.campaignTeamId !== teamId) return;
+        if (isMissionRecentlyCompleted(activeAssignment.id, activeAssignment.requestId)) {
+          return;
+        }
+        if (localMission?.id === activeAssignment.id && !localMission.campaign_team_id) {
+          await setLegacyMissionTeam(localMission.id, teamId);
+          invalidateActiveMission();
+        } else if (localMission?.id !== activeAssignment.id) {
           const detail = await getMapPointDetail(activeAssignment.requestId);
-          if (detail) {
-            const loc = effectiveLocationRef.current;
-            let routeData: RouteResponse | null = null;
-
-            if (typeof loc.lat === "number" && typeof loc.lng === "number") {
-              try {
-                routeData = await getRoute(loc.lat, loc.lng, activeAssignment.requestId);
-              } catch (routeErr) {
-                console.warn("[useActiveMission] Lỗi khi tính toán lộ trình OSRM:", routeErr);
-              }
-            }
-
+          if (detail && teamId === currentTeamRef.current) {
             await saveActiveMission({
               id: activeAssignment.id,
+              campaignTeamId: activeAssignment.campaignTeamId,
               requestId: activeAssignment.requestId,
               targetLatitude: detail.latitude,
               targetLongitude: detail.longitude,
               address: detail.address,
               reporterPhone: detail.pointType === "SOS" ? detail.detail.reporterPhone : null,
-              routeData,
-            });
+            }, localMission?.id ?? null, completionVersion);
             invalidateActiveMission();
           }
         }
-      } else {
-        const localMission = await getLocalActiveMission();
-        if (localMission) {
-          await clearActiveMission();
+      } else if (activeAssignment === null && localMission) {
+        // V1 rows have no team ID. Check their SOS before discarding an offline route.
+        const canClear = localMission.campaign_team_id === null
+          ? (await getActiveAssignmentByRequestId(localMission.request_id)).data === null
+          : localMission.campaign_team_id === teamId;
+        if (canClear && currentTeamRef.current === teamId) {
+          await clearSyncedMission(localMission);
           invalidateActiveMission();
         }
       }
 
-      lastSyncedAt = Date.now();
+      lastSync.current = { teamId, time: Date.now() };
     } catch (err) {
       console.warn("[useActiveMission] Lỗi khi đồng bộ ca cứu hộ từ backend:", err);
     } finally {
-      isGlobalSyncing = false;
-      setIsSyncing(false);
+      syncing.current.delete(teamId);
     }
   }, [isAuthenticated, teamId, invalidateActiveMission]);
 
   // 3. Tự động kích hoạt đồng bộ nền khi hook được mount
   useEffect(() => {
-    if (autoSync && isAuthenticated && teamId) syncActiveMission();
-  }, [autoSync, isAuthenticated, teamId, syncActiveMission]);
+    void syncActiveMission();
+  }, [missionScreen, syncActiveMission]);
 
-  // 4. Quản lý lộ trình dẫn đường (Route & Navigation Calculations)
-  const [isRouteCleared, setIsRouteCleared] = useState<boolean>(false);
-
-  useEffect(() => {
-    setIsRouteCleared(false);
-  }, [activeMission?.id]);
-
-  const clearRoute = useCallback(() => setIsRouteCleared(true), []);
-  const activeRoute = isRouteCleared ? null : (activeMission?.route ?? null);
-
-  const routeCoordinates = useMemo(() => {
-    const points = activeRoute?.routes?.[0]?.overview_polyline?.points;
-    return points ? decodePolyline(points) : null;
-  }, [activeRoute]);
-
-  // Tự động căn chỉnh camera bao quát toàn bộ lộ trình khi mới nạp (chỉ zoom 1 lần/ca)
-  const lastFittedMissionIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!activeMission?.id) lastFittedMissionIdRef.current = null;
-  }, [activeMission?.id]);
-
-  useEffect(() => {
-    if (!cameraRef?.current || !routeCoordinates?.length || !activeMission?.id) return;
-    if (lastFittedMissionIdRef.current === activeMission.id) return;
-
-    const bounds = getCoordinatesBounds(routeCoordinates);
-    if (!bounds) return;
-
-    lastFittedMissionIdRef.current = activeMission.id;
-    const timer = setTimeout(() => {
-      cameraRef.current?.setStop({
-        bounds,
-        padding: { left: 40, right: 40, top: 80, bottom: 40 },
-        duration: 1000,
-      });
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, [activeMission?.id, cameraRef, routeCoordinates]);
-
-  // GeoJSON toàn bộ tuyến đường ban đầu
-  const routeGeoJSON = useMemo(() => {
-    if (!routeCoordinates || routeCoordinates.length < 2) return null;
-    return {
-      type: "Feature" as const,
-      properties: {},
-      geometry: { type: "LineString" as const, coordinates: routeCoordinates },
-    };
-  }, [routeCoordinates]);
-
-  // Tính toán lộ trình realtime, cắt đoạn đường đã đi qua và tính cự ly / ETA
-  const {
-    remainingRouteGeoJSON,
-    remainingDistance,
-    remainingDuration,
-    distanceText,
-    durationText,
-    etaTimeStr,
-  } = useRoute({
-    routeCoordinates,
-    initialDistance: activeRoute?.routes?.[0]?.legs?.[0]?.distance?.value,
-    initialDuration: activeRoute?.routes?.[0]?.legs?.[0]?.duration?.value,
-    currentLat: effectiveLat,
-    currentLng: effectiveLng,
-  });
+  const points = activeMission?.route?.routes?.[0]?.overview_polyline?.points;
+  const routeCoordinates = useMemo(() => points ? decodePolyline(points) : null, [points]);
 
   // 5. Logic tự động tìm lại đường khi xe đi chệch lộ trình (Off-Route Automatic Rerouting)
-  const [isRerouting, setIsRerouting] = useState<boolean>(false);
-  const offRouteCountRef = useRef<number>(0);
-  const lastReroutedAtRef = useRef<number>(0);
-  const isReroutingRef = useRef<boolean>(false);
+  const missionId = activeMission?.id;
+  const [reroutingId, setReroutingId] = useState<string | null>(null);
+  const offRouteCountRef = useRef(0);
+  const lastSegment = useRef(0);
+  const lastAttempt = useRef({ id: "", time: 0 });
+  const inFlight = useRef<string | null>(null);
+  useEffect(() => {
+    offRouteCountRef.current = 0;
+    lastSegment.current = 0;
+  }, [missionId, routeCoordinates]);
 
-  const triggerReroute = useCallback(
-    async (manual: boolean = false) => {
-      const loc = effectiveLocationRef.current;
-      if (
-        !activeMission?.id ||
-        !activeMission.request_id ||
-        !loc.lat ||
-        !loc.lng ||
-        isReroutingRef.current
-      ) {
-        return;
+  const triggerReroute = useCallback(async () => {
+    const loc = effectiveLocationRef.current;
+    if (!activeMission || loc.lat == null || loc.lng == null) return;
+    const { id, request_id, updated_at } = activeMission;
+    const now = Date.now();
+    if (inFlight.current === id ||
+        (lastAttempt.current.id === id && now - lastAttempt.current.time < REROUTE_COOLDOWN_MS)) return;
+    inFlight.current = id;
+    lastAttempt.current = { id, time: now };
+    setReroutingId(id);
+    try {
+      const route = await getRoute(loc.lat, loc.lng, request_id);
+      if (route?.routes?.length && await updateMissionRoute(id, updated_at, route)) {
+        invalidateActiveMission();
       }
-      const now = Date.now();
-      if (!manual && now - lastReroutedAtRef.current < REROUTE_COOLDOWN_MS)
-        return;
-
-      isReroutingRef.current = true;
-      setIsRerouting(true);
-
-      try {
-      const newRouteData = await getRoute(loc.lat, loc.lng, activeMission.request_id);
-        if (newRouteData?.routes?.length) {
-          await saveActiveMission({
-            id: activeMission.id,
-            requestId: activeMission.request_id,
-            targetLatitude: activeMission.target_latitude,
-            targetLongitude: activeMission.target_longitude,
-            address: activeMission.address,
-            reporterPhone: activeMission.reporter_phone,
-            routeData: newRouteData,
-          });
-          invalidateActiveMission();
-          offRouteCountRef.current = 0;
-          lastReroutedAtRef.current = Date.now();
-        }
-      } catch (error) {
-        console.warn("[useActiveMission] Lỗi khi tính lại lộ trình:", error);
-        if (manual) {
-          Toast.show({
-            type: "error",
-            text1: "Không thể tính lại lộ trình",
-            text2: "Vui lòng kiểm tra lại kết nối mạng.",
-          });
-        }
-      } finally {
-        isReroutingRef.current = false;
-        setIsRerouting(false);
+    } catch (error) {
+      console.warn("[useActiveMission] Lỗi khi tính lại lộ trình:", error);
+    } finally {
+      if (inFlight.current === id) {
+        inFlight.current = null;
+        setReroutingId(null);
       }
-    },
-    [activeMission, invalidateActiveMission],
-  );
+    }
+  }, [activeMission, invalidateActiveMission]);
 
   // Lắng nghe vị trí xe so với vạch đường để phát hiện đi chệch hướng
   useEffect(() => {
     if (
       !activeMission ||
-      !routeCoordinates ||
-      routeCoordinates.length < 2 ||
-      !effectiveLat ||
-      !effectiveLng ||
-      isReroutingRef.current
+      !teamId ||
+      (activeMission.campaign_team_id && activeMission.campaign_team_id !== teamId) ||
+      effectiveLat == null ||
+      effectiveLng == null ||
+      inFlight.current === activeMission.id
     ) {
       return;
     }
+
+    // A restored or offline mission may get its first usable GPS fix after sync.
+    if (!routeCoordinates?.length || !activeMission.route?.routes?.[0]?.legs?.length) {
+      void triggerReroute();
+      return;
+    }
+    if (routeCoordinates.length < 2) return;
 
     const targetLat = activeMission.target_latitude;
     const targetLng = activeMission.target_longitude;
@@ -306,52 +228,29 @@ export function useActiveMission({
       return;
     }
 
-    const snap = snapPointToRoute(
-      effectiveLat,
-      effectiveLng,
-      routeCoordinates,
-      OFF_ROUTE_MAX_DISTANCE_METERS,
-    );
-
-    if (!snap.isSnapped && snap.distanceMeters > OFF_ROUTE_MAX_DISTANCE_METERS) {
+    const segment = findNearbySegment(effectiveLat, effectiveLng, routeCoordinates, OFF_ROUTE_MAX_DISTANCE_METERS, lastSegment.current);
+    if (segment < 0) {
       offRouteCountRef.current += 1;
       if (offRouteCountRef.current >= OFF_ROUTE_CONSECUTIVE_COUNT) {
-        triggerReroute(false);
+        void triggerReroute();
       }
     } else {
+      lastSegment.current = segment;
       offRouteCountRef.current = 0;
     }
   }, [
     activeMission,
+    teamId,
     routeCoordinates,
     effectiveLat,
     effectiveLng,
     triggerReroute,
   ]);
 
-  const reroute = useCallback(() => {
-    triggerReroute(true);
-  }, [triggerReroute]);
+  const value = useMemo(() => ({
+    activeMission: activeMission ?? null, teamId, routeCoordinates,
+    isRerouting: Boolean(missionId && reroutingId === missionId),
+  }), [activeMission, teamId, routeCoordinates, missionId, reroutingId]);
 
-  return {
-    activeMission: activeMission ?? null,
-    hasActiveMission: Boolean(activeMission),
-    isLoading,
-    isSyncing,
-    refetchActiveMission: refetch,
-    syncActiveMission,
-    invalidateActiveMission,
-    activeRoute,
-    routeGeoJSON,
-    remainingRouteGeoJSON,
-    routeHazards: activeMission?.route?.hazards ?? [],
-    remainingDistance,
-    remainingDuration,
-    distanceText,
-    durationText,
-    etaTimeStr,
-    clearRoute,
-    isRerouting,
-    reroute,
-  };
+  return createElement(MissionContext.Provider, { value }, children);
 }

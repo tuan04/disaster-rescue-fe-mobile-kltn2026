@@ -38,7 +38,7 @@ function createCircleFeature(
  };
 }
 
-export default function RouteHazardLayer({ hazards }: RouteHazardLayerProps) {
+function RouteHazardLayer({ hazards }: RouteHazardLayerProps) {
  const circlesGeoJSON = useMemo(() => {
  if (!hazards || hazards.length === 0) return null;
 
@@ -108,3 +108,5 @@ export default function RouteHazardLayer({ hazards }: RouteHazardLayerProps) {
  </>
  );
 }
+
+export default React.memo(RouteHazardLayer);

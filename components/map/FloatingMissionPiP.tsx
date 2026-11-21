@@ -1,15 +1,12 @@
 import { useAppTheme } from "@/constants/theme";
-import {
-  extractRouteSteps,
-  getManeuverInfo,
-} from "@/helpers/navigation";
+import { getManeuverInfo } from "@/helpers/navigation";
 import { calculateEtaTime, formatRouteDistance } from "@/helpers/route";
 import { useActiveMission } from "@/hooks/useActiveMission";
-import { useUserCoordinates } from "@/hooks/useLocation";
+import { type ActiveMissionParsed, isMissionRecentlyCompleted } from "@/database";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { usePathname, useRouter } from "expo-router";
-import React, { useMemo, useRef } from "react";
-import {
+import React, { useMemo, useRef, useState } from "react";
+import { 
   Animated,
   PanResponder,
   Pressable,
@@ -28,14 +25,23 @@ const PIP_HEIGHT = 60;
  * Cho phép kéo thả tự do, tự snap vào mép màn hình, không render MapLibre ngầm giúp tiết kiệm tối đa RAM/GPU.
  */
 export default function FloatingMissionPiP() {
+  const pathname = usePathname();
+  const { activeMission } = useActiveMission();
+  if (
+    !activeMission ||
+    pathname.includes("mission-navigation") ||
+    isMissionRecentlyCompleted(activeMission.id, activeMission.request_id)
+  ) {
+    return null;
+  }
+  return <MissionPiPContent activeMission={activeMission} pathname={pathname} />;
+}
+
+function MissionPiPContent({ activeMission, pathname }: { activeMission: ActiveMissionParsed; pathname: string }) {
   const theme = useAppTheme();
   const router = useRouter();
-  const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = useWindowDimensions();
-
-  const { hasActiveMission, activeMission } = useActiveMission();
-  const coords = useUserCoordinates();
 
   // Vị trí ban đầu nổi ở góc dưới bên phải
   const isTabBarVisible =
@@ -49,12 +55,12 @@ export default function FloatingMissionPiP() {
     ? SCREEN_HEIGHT - PIP_HEIGHT - (insets.bottom + 68)
     : SCREEN_HEIGHT - PIP_HEIGHT - (insets.bottom + 20);
 
-  const pan = useRef(new Animated.ValueXY({ x: initialX, y: initialY })).current;
+  const [pan] = useState(() => new Animated.ValueXY({ x: initialX, y: initialY }));
   const currentPos = useRef({ x: initialX, y: initialY });
 
   // PanResponder cho phép kéo thả di chuyển mượt mà khắp màn hình
-  const panResponder = useRef(
-    PanResponder.create({
+  const panResponder = useMemo(
+    () => PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onMoveShouldSetPanResponder: (_, gestureState) => {
         // Chỉ nhận diện kéo khi di chuyển ngón tay > 6px để tránh chặn sự kiện click
@@ -100,43 +106,34 @@ export default function FloatingMissionPiP() {
         }
       },
     }),
-  ).current;
+    [pan, router, SCREEN_WIDTH, SCREEN_HEIGHT, insets.top, insets.bottom],
+  );
 
   // Tính thông tin điều hướng (hướng rẽ, khoảng cách, ETA)
   const navSummary = useMemo(() => {
     if (!activeMission?.route) return null;
 
-    const steps = extractRouteSteps(activeMission.route);
-    const firstStep = steps[0];
+    const legs = activeMission.route.routes?.[0]?.legs;
+    const firstStep = legs?.find((leg) => leg.steps?.length)?.steps?.[0];
     const maneuver = firstStep
       ? getManeuverInfo(firstStep)
       : { iconName: "navigation" as const, shortAction: "Đang dẫn đường" };
 
-    const totalDistance =
-      activeMission.route.routes?.[0]?.legs?.[0]?.distance?.value;
+    const totalDistance = legs?.[0]?.distance?.value;
     const distanceText =
       typeof totalDistance === "number"
         ? formatRouteDistance(totalDistance)
         : "";
 
-    const durationSec =
-      activeMission.route.routes?.[0]?.legs?.[0]?.duration?.value;
+    const durationSec = legs?.[0]?.duration?.value;
     const etaText = calculateEtaTime(durationSec);
 
     return {
       iconName: maneuver.iconName,
-      shortAction: maneuver.shortAction,
       distanceText,
       etaText,
     };
   }, [activeMission?.route]);
-
-  // Chỉ ẩn khi không có ca cứu hộ hoặc đang ở chính màn hình dẫn đường chuyên dụng
-  const isNavScreen = pathname?.includes("mission-navigation");
-
-  if (!hasActiveMission || !activeMission || isNavScreen) {
-    return null;
-  }
 
   // Tên hiển thị (địa chỉ hoặc tên điểm cứu hộ)
   const displayName =

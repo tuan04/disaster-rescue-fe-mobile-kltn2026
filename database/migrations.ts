@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 import { DATABASE_VERSION } from "./constants";
-import { INITIAL_SCHEMA } from "./schema";
+import { INITIAL_SCHEMA_V1 } from "./schema";
 
 export async function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
   try {
@@ -9,14 +9,21 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
     );
     const currentDbVersion = result?.user_version ?? 0;
 
-    if (currentDbVersion < DATABASE_VERSION) {
-      console.log("[SQLite] Initializing database schema...");
-      await db.execAsync(INITIAL_SCHEMA);
-      await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION};`);
-      console.log(
-        `[SQLite] Database initialized at version ${DATABASE_VERSION}`,
+    if (currentDbVersion > DATABASE_VERSION) return;
+    if (currentDbVersion < 1) await db.execAsync(INITIAL_SCHEMA_V1);
+
+    await db.withTransactionAsync(async () => {
+      // Some v2 databases still have the v1 table. Check the column before the first mission write.
+      const columns = await db.getAllAsync<{ name: string }>(
+        "PRAGMA table_info(active_rescue_mission)",
       );
-    }
+      if (!columns.some((column) => column.name === "campaign_team_id")) {
+        await db.execAsync("ALTER TABLE active_rescue_mission ADD COLUMN campaign_team_id TEXT;");
+      }
+      if (currentDbVersion < DATABASE_VERSION) {
+        await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION};`);
+      }
+    });
   } catch (error) {
     console.error("[SQLite] Database initialization failed:", error);
     throw error;

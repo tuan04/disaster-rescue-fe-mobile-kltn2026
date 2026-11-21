@@ -1,273 +1,147 @@
 import { store, type AppDispatch } from "@/store";
-import {
-  setHeading,
-  setLocation,
-  setLoading,
-  setPermissionState,
-  setIsRealLocation,
-} from "@/store/locationSlice";
+import { setHeading, setIsRealLocation, setLoading, setLocation, setPermissionState } from "@/store/locationSlice";
 import * as Location from "expo-location";
-import { useCallback, useEffect, useRef } from "react";
-import { AppState, type AppStateStatus } from "react-native";
+import { useEffect } from "react";
+import { AppState } from "react-native";
 import { useDispatch } from "react-redux";
 
-let globalRefreshLocation: (() => Promise<boolean>) | null = null;
+let refreshLocation: (() => Promise<boolean>) | null = null;
 
 export async function triggerLocationRefresh(): Promise<boolean> {
-  if (globalRefreshLocation) {
-    return await globalRefreshLocation();
-  }
-  return false;
+  return refreshLocation ? refreshLocation() : false;
 }
 
 export function useForegroundLocationWatcher() {
   const dispatch = useDispatch<AppDispatch>();
-  const lastHeadingRef = useRef<number>(0);
-  const positionSubRef = useRef<Location.LocationSubscription | null>(null);
-  const headingSubRef = useRef<Location.LocationSubscription | null>(null);
-  const isMountedRef = useRef<boolean>(true);
 
-  const stopPositionWatcher = useCallback(() => {
-    if (positionSubRef.current) {
-      positionSubRef.current.remove();
-      positionSubRef.current = null;
+  useEffect(() => {
+    let disposed = false;
+    let generation = 0;
+    let lastHeading = 0;
+    let position: Location.LocationSubscription | undefined;
+    let heading: Location.LocationSubscription | undefined;
+    let pending: Promise<boolean> | undefined;
+    let cancelFix: (() => void) | undefined;
+
+    function stopWatching() {
+      generation++;
+      pending = undefined;
+      cancelFix?.();
+      cancelFix = undefined;
+      position?.remove();
+      heading?.remove();
+      position = undefined;
+      heading = undefined;
     }
-  }, []);
 
-  const stopHeadingWatcher = useCallback(() => {
-    if (headingSubRef.current) {
-      headingSubRef.current.remove();
-      headingSubRef.current = null;
-    }
-  }, []);
-
-  const updateLocation = useCallback(
-    (loc?: Location.LocationObject | null) => {
-      if (!isMountedRef.current || !loc?.coords) return;
-      const speed =
-        loc.coords.speed && loc.coords.speed > 0
-          ? Math.round(loc.coords.speed * 3.6)
-          : 0;
-
-      dispatch(
-        setLocation({
-          coords: {
-            latitude: loc.coords.latitude,
-            longitude: loc.coords.longitude,
-          },
-          speed,
-        }),
-      );
-    },
-    [dispatch],
-  );
-
-  // Khởi động lắng nghe vị trí người dùng khi di chuyển
-  const startPositionWatcher = useCallback(async () => {
-    if (!isMountedRef.current) return;
-    try {
-      stopPositionWatcher();
-
-      const isServicesEnabled = await Location.hasServicesEnabledAsync();
-      if (!isServicesEnabled) return;
-
-      const perm = await Location.getForegroundPermissionsAsync();
-      if (perm.status !== "granted") return;
-
-      const posSub = await Location.watchPositionAsync(
-        {
-          accuracy: Location.Accuracy.High,
-          timeInterval: 2500,
-          distanceInterval: 3,
-        },
-        (loc) => {
-          updateLocation(loc);
-        },
-      );
-
-      if (isMountedRef.current) {
-        positionSubRef.current = posSub;
-      } else {
-        posSub.remove();
-      }
-    } catch {
-      stopPositionWatcher();
-    }
-  }, [stopPositionWatcher, updateLocation]);
-
-  // Khởi động cảm biến la bàn với bộ lọc rung tối thiểu 3 độ
-  const startHeadingWatcher = useCallback(async () => {
-    if (!isMountedRef.current) return;
-    try {
-      stopHeadingWatcher();
-
-      const headSub = await Location.watchHeadingAsync((h) => {
-        if (!isMountedRef.current) return;
-        const angle = h.trueHeading >= 0 ? h.trueHeading : h.magHeading;
-        if (angle >= 0) {
-          const rounded = Math.round(angle);
-          if (Math.abs(rounded - lastHeadingRef.current) >= 3) {
-            lastHeadingRef.current = rounded;
-            dispatch(setHeading(rounded));
-          }
-        }
-      });
-
-      if (isMountedRef.current) {
-        headingSubRef.current = headSub;
-      } else {
-        headSub.remove();
-      }
-    } catch {
-      // Thiết bị không hỗ trợ cảm biến la bàn
-    }
-  }, [dispatch, stopHeadingWatcher]);
-
-  // Kiểm tra GPS, xin quyền và nạp vị trí nhanh
-  const getGPSLocation = useCallback(
-    async (isRefresh = false): Promise<boolean> => {
-      if (!isRefresh) {
-        dispatch(setLoading(true));
-      }
-
+    async function acquire(id: number): Promise<boolean> {
+      const current = () => !disposed && generation === id;
+      const publish = (loc: Location.LocationObject) => {
+        if (!current()) return;
+        const { latitude, longitude, speed } = loc.coords;
+        dispatch(setLocation({ coords: { latitude, longitude }, speed: Math.round(Math.max(0, speed ?? 0) * 3.6) }));
+      };
       try {
-        const isServicesEnabled = await Location.hasServicesEnabledAsync();
-        if (!isServicesEnabled) {
-          stopPositionWatcher();
+        const enabled = await Location.hasServicesEnabledAsync();
+        if (!current()) return false;
+        if (!enabled) {
+          stopWatching();
           dispatch(setIsRealLocation(false));
           return false;
         }
-
         const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== "granted") {
-          dispatch(
-            setPermissionState({
-              hasPermission: false,
-              permissionDenied: true,
-            }),
-          );
+        if (!current()) return false;
+        const granted = status === "granted";
+        dispatch(setPermissionState({ hasPermission: granted, permissionDenied: !granted }));
+        if (!granted) {
+          stopWatching();
           dispatch(setIsRealLocation(false));
           return false;
         }
 
-        dispatch(
-          setPermissionState({
-            hasPermission: true,
-            permissionDenied: false,
-          }),
-        );
+        const cached = await Location.getLastKnownPositionAsync({});
+        if (!current()) return false;
+        if (cached) publish(cached);
 
-        // Lấy nhanh vị trí lưu gần nhất từ OS cache để hiển thị tức thì
-        const lastLoc = await Location.getLastKnownPositionAsync({});
-        if (lastLoc?.coords) {
-          updateLocation(lastLoc);
-          if (!isRefresh) {
-            dispatch(setLoading(false));
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const timeout = new Promise<null>((resolve) => {
+          cancelFix = () => resolve(null);
+          timer = setTimeout(cancelFix, 8000);
+        });
+        const fix = await Promise.race([
+          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), timeout,
+        ]).catch(() => null).finally(() => {
+          clearTimeout(timer);
+          if (current()) cancelFix = undefined;
+        });
+        if (!current()) return false;
+        if (fix) publish(fix);
+
+        if (!position) {
+          const sub = await Location.watchPositionAsync(
+            { accuracy: Location.Accuracy.High, timeInterval: 2500, distanceInterval: 3 },
+            publish,
+          ).catch(() => undefined);
+          if (!current()) {
+            sub?.remove();
+            return false;
           }
+          position = sub;
         }
-
-        // Lấy vị trí GPS thực tế hiện tại
-        const currentLoc = await Promise.race([
-          Location.getCurrentPositionAsync({
-            accuracy: Location.Accuracy.High,
-          }),
-          new Promise<null>((_, reject) =>
-            setTimeout(() => reject(new Error("Timeout")), 8000),
-          ),
-        ]).catch(() => null);
-
-        if (currentLoc?.coords) {
-          updateLocation(currentLoc);
+        if (!heading) {
+          const sub = await Location.watchHeadingAsync(({ trueHeading, magHeading }) => {
+            if (!current()) return;
+            const angle = Math.round(trueHeading >= 0 ? trueHeading : magHeading);
+            if (angle >= 0 && Math.abs(angle - lastHeading) >= 3) {
+              lastHeading = angle;
+              dispatch(setHeading(angle));
+            }
+          }).catch(() => undefined);
+          if (!current()) {
+            sub?.remove();
+            return false;
+          }
+          heading = sub;
         }
-
-        // Đảm bảo Watcher luôn chạy ngầm để đón sóng liên tục
-        if (!positionSubRef.current) {
-          await startPositionWatcher();
-        }
-
-        return !!(currentLoc?.coords || lastLoc?.coords);
+        return Boolean(fix || cached);
       } catch {
         return false;
-      } finally {
-        if (!isRefresh) {
-          dispatch(setLoading(false));
-        }
       }
-    },
-    [dispatch, startPositionWatcher, stopPositionWatcher, updateLocation],
-  );
+    }
 
-  useEffect(() => {
-    globalRefreshLocation = () => getGPSLocation(true);
-    return () => {
-      globalRefreshLocation = null;
-    };
-  }, [getGPSLocation]);
+    function refresh(): Promise<boolean> {
+      if (pending) return pending;
+      const id = generation;
+      pending = acquire(id).finally(() => {
+        if (id === generation) pending = undefined;
+      });
+      return pending;
+    }
 
-  // Tự động đồng bộ trạng thái khi người dùng chuyển qua lại giữa App và Cài đặt
-  useEffect(() => {
-    const handleAppStateChange = async (nextAppState: AppStateStatus) => {
-      if (nextAppState !== "active" || !isMountedRef.current) return;
-
-      const [isServicesEnabled, perm] = await Promise.all([
-        Location.hasServicesEnabledAsync(),
-        Location.getForegroundPermissionsAsync(),
+    refreshLocation = refresh;
+    dispatch(setLoading(true));
+    void refresh().finally(() => { if (!disposed) dispatch(setLoading(false)); });
+    const appState = AppState.addEventListener("change", async (state) => {
+      if (state !== "active") return;
+      const id = generation;
+      const [enabled, perm] = await Promise.all([
+        Location.hasServicesEnabledAsync(), Location.getForegroundPermissionsAsync(),
       ]);
-
-      const isGranted = perm.status === "granted";
-      const currentIsReal = store.getState().location.isRealLocation;
-
-      // Nếu bị tắt GPS hoặc bị tước quyền trong Cài đặt
-      if (!isServicesEnabled || !isGranted) {
-        stopPositionWatcher();
-        dispatch(
-          setPermissionState({
-            hasPermission: isGranted,
-            permissionDenied: !isGranted,
-          }),
-        );
+      if (disposed || id !== generation) return;
+      const granted = perm.status === "granted";
+      if (!enabled || !granted) {
+        stopWatching();
+        dispatch(setPermissionState({ hasPermission: granted, permissionDenied: !granted }));
         dispatch(setIsRealLocation(false));
-        return;
+      } else if (!position || !store.getState().location.isRealLocation) {
+        void refresh();
       }
-
-      // Nếu đủ điều kiện (GPS bật và đã cấp quyền) mà trước đó chưa có vị trí thật hoặc chưa chạy watcher
-      if (!currentIsReal || !positionSubRef.current) {
-        await getGPSLocation(true);
-      }
-    };
-
-    const subscription = AppState.addEventListener(
-      "change",
-      handleAppStateChange,
-    );
+    });
     return () => {
-      subscription.remove();
+      disposed = true;
+      appState.remove();
+      refreshLocation = null;
+      stopWatching();
     };
-  }, [dispatch, getGPSLocation, stopPositionWatcher]);
-
-  useEffect(() => {
-    isMountedRef.current = true;
-
-    const startWatching = async () => {
-      await getGPSLocation();
-      if (!isMountedRef.current) return;
-
-      if (!headingSubRef.current) {
-        await startHeadingWatcher();
-      }
-    };
-
-    startWatching();
-
-    return () => {
-      isMountedRef.current = false;
-      stopPositionWatcher();
-      stopHeadingWatcher();
-    };
-  }, [
-    getGPSLocation,
-    startHeadingWatcher,
-    stopHeadingWatcher,
-    stopPositionWatcher,
-  ]);
+  }, [dispatch]);
 }

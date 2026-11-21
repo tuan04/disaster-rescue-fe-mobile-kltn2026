@@ -11,7 +11,7 @@ export interface RoutePolylineProps {
   casingOpacity?: number;
 }
 
-export default function RoutePolyline({
+function RoutePolyline({
   id = "route",
   data,
   lineColor = "#0284c7",
@@ -60,3 +60,5 @@ export default function RoutePolyline({
     </GeoJSONSource>
   );
 }
+
+export default React.memo(RoutePolyline);

@@ -1,6 +1,7 @@
 import {
   createSOSRequest as createLocalSOSRequest,
   getPendingSOSRequests,
+  getSOSRequestByLocalId,
   markSOSRequestFailed,
   markSOSRequestSynced,
   markSOSRequestSyncing,
@@ -20,11 +21,19 @@ import Toast from "react-native-toast-message";
 
 // Mutex lock ngăn ngừa race condition (tránh gửi lặp khi mạng chập chờn)
 let isSyncing = false;
+const activeRequestIds = new Set<string>();
+
+export class SOSLocalSaveError extends Error {
+  constructor(cause: unknown) {
+    super("Không thể lưu yêu cầu cứu hộ vào bộ nhớ máy.", { cause });
+    this.name = "SOSLocalSaveError";
+  }
+}
 
 export interface SubmitSOSResult {
-  success: boolean;
+  success: true;
   mode: "ONLINE" | "OFFLINE" | "OFFLINE_FALLBACK";
-  localRecord?: MySOSRequestEntity;
+  localRecord: MySOSRequestEntity;
   serverId?: string;
   error?: string;
 }
@@ -36,22 +45,21 @@ export interface SubmitSOSResult {
 export async function syncPendingSOSRequests(): Promise<number> {
   if (isSyncing) return 0;
 
-  const isOnline = await checkIsOnline();
-  if (!isOnline) return 0;
-
   isSyncing = true;
   let syncedCount = 0;
 
   try {
+    if (!(await checkIsOnline())) return 0;
     const pendingList = await getPendingSOSRequests();
     if (pendingList.length === 0) return 0;
 
     for (const item of pendingList) {
       // Bỏ qua nếu đã retry quá 5 lần để tránh kẹt dữ liệu lỗi
-      if (item.retry_count >= 5) continue;
+      if (item.retry_count >= 5 || activeRequestIds.has(item.local_id)) continue;
 
+      activeRequestIds.add(item.local_id);
       try {
-        await markSOSRequestSyncing(item.local_id);
+        if (!(await markSOSRequestSyncing(item.local_id))) continue;
 
         if (item.server_id) {
           // Ca cứu hộ đã có serverId -> ĐỒNG BỘ CẬP NHẬT (UPDATE)
@@ -59,7 +67,6 @@ export async function syncPendingSOSRequests(): Promise<number> {
             id: item.server_id,
             reporterPhone: item.reporter_phone,
             content: item.content,
-            status: item.rescue_status === "SAFE" ? "SAFE" : undefined,
           });
 
           await markSOSRequestSynced(item.local_id, item.server_id);
@@ -74,7 +81,8 @@ export async function syncPendingSOSRequests(): Promise<number> {
           });
 
           const serverId = String(response.data.id);
-          await markSOSRequestSynced(item.local_id, serverId);
+          await markSOSRequestSynced(item.local_id, serverId,
+            item.rescue_status === "SAFE" ? "PENDING" : undefined);
           syncedCount++;
         }
       } catch (err: any) {
@@ -83,6 +91,8 @@ export async function syncPendingSOSRequests(): Promise<number> {
           err?.message || "Lỗi mạng khi đồng bộ",
         );
         break;
+      } finally {
+        activeRequestIds.delete(item.local_id);
       }
     }
 
@@ -109,15 +119,9 @@ export async function submitSOSRequest(
 ): Promise<SubmitSOSResult> {
   let localRecord: MySOSRequestEntity;
   try {
-    // Bước 1: Luôn lưu vào SQLite trước (Offline-First đảm bảo an toàn tuyệt đối)
     localRecord = await createLocalSOSRequest(input);
-  } catch (err: any) {
-    console.error("SOS Create Local Record Error:", err);
-    return {
-      success: false,
-      mode: "OFFLINE",
-      error: err?.message || "Không thể lưu vào bộ nhớ máy",
-    };
+  } catch (error) {
+    throw new SOSLocalSaveError(error);
   }
 
   const isOnline = await checkIsOnline();
@@ -157,12 +161,53 @@ export async function submitSOSRequest(
   }
 }
 
+/** Chỉ ghi SAFE vào SQLite sau khi máy chủ xác nhận đúng ca. */
+export async function confirmSOSSafe(localId: string): Promise<{ savedLocally: boolean }> {
+  if (activeRequestIds.has(localId)) {
+    throw new Error("Yêu cầu đang được cập nhật. Vui lòng thử lại sau khi hoàn tất.");
+  }
+  activeRequestIds.add(localId);
+  try {
+    return await sendSafeConfirmation(localId);
+  } finally {
+    activeRequestIds.delete(localId);
+  }
+}
+
+async function sendSafeConfirmation(localId: string) {
+  if (!(await checkIsOnline())) {
+    throw new Error("Bạn cần kết nối Internet để báo an toàn. Hãy thử lại khi có mạng.");
+  }
+
+  const request = await getSOSRequestByLocalId(localId);
+  if (!request?.server_id) {
+    throw new Error("Yêu cầu cứu hộ chưa được đồng bộ lên máy chủ. Vui lòng thử lại sau.");
+  }
+
+  const response = await updateSOSRequestApi({
+    id: request.server_id,
+    reporterPhone: request.reporter_phone,
+    content: request.content,
+    status: "SAFE",
+  });
+  if (!response.success || response.data?.id !== request.server_id || response.data.status !== "SAFE") {
+    throw new Error("Máy chủ chưa xác nhận trạng thái an toàn cho yêu cầu này.");
+  }
+
+  try {
+    await markSOSRequestSynced(localId, request.server_id, "SAFE");
+    return { savedLocally: true };
+  } catch (error) {
+    console.error("Không thể cập nhật lịch sử SOS sau khi máy chủ xác nhận an toàn:", error);
+    return { savedLocally: false };
+  }
+}
+
 export interface UpdateSOSInput {
   localId: string;
   serverId?: string | null;
   reporterPhone?: string;
   content?: string;
-  status?: "SAFE";
 }
 
 export interface SubmitSOSUpdateResult {
@@ -183,7 +228,6 @@ export async function submitSOSUpdate(
       localId: input.localId,
       reporterPhone: input.reporterPhone,
       content: input.content,
-      rescueStatus: input.status === "SAFE" ? "SAFE" : undefined,
       syncStatus: "PENDING",
     });
   } catch (err: any) {
@@ -215,7 +259,6 @@ export async function submitSOSUpdate(
       id: input.serverId,
       reporterPhone: input.reporterPhone,
       content: input.content,
-      status: input.status,
     });
 
     await markSOSRequestSynced(input.localId, input.serverId);

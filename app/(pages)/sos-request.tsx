@@ -8,20 +8,20 @@ import SegmentedTabs, {
 } from "@/components/common/SegmentedTabs";
 import LocationSuggestionList from "@/components/sos/LocationSuggestionList";
 import ReliefSupplySelector from "@/components/sos/ReliefSupplySelector";
-import { hasPendingSelfSOSRequest } from "@/database/sos-request.repository";
-import { ApiError } from "@/services/api";
+import type { CreateSOSInput } from "@/database/sos-request.repository";
+import { useSubmitSOSMutation } from "@/hooks/queries/useSOSQueries";
+import { resolveAddress, searchGoongAutocomplete } from "@/services/dispatch.service";
 import {
-  geocodeAddress,
-  searchGoongAutocomplete,
-} from "@/services/dispatch.service";
-import { submitSOSRequest } from "@/services/sos-sync.service";
+  EMERGENCY_SMS_RECIPIENT,
+  sendEmergencySOSviaSMS,
+  type SOSMessageParams,
+} from "@/services/sms.service";
+import { SOSLocalSaveError } from "@/services/sos-sync.service";
 import type { RootState } from "@/store";
 import type { GoongPrediction, SOSFormValues } from "@/types/sos";
 import { sosRequestSchema } from "@/validations/sosValidation";
-import * as Location from "expo-location";
 import { Ionicons } from "@expo/vector-icons";
 import { yupResolver } from "@hookform/resolvers/yup";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -34,7 +34,6 @@ import {
 } from "react-native";
 import Toast from "react-native-toast-message";
 import { useSelector } from "react-redux";
-import { sendEmergencySOSviaSMS } from "@/services/sms.service";
 
 type LocationMode = "CURRENT_GPS" | "MANUAL_SEARCH";
 
@@ -43,14 +42,44 @@ const LOCATION_TABS: SegmentedTabItem<LocationMode>[] = [
   { key: "MANUAL_SEARCH", label: "Hỗ trợ người khác", icon: "search" },
 ];
 
+function offerEmergencySMS(
+  input: SOSMessageParams,
+  title: string,
+  message: string,
+  onDismiss?: () => void,
+) {
+  Alert.alert(
+    title,
+    `${message} Bạn có muốn mở tin nhắn cứu hộ tới ${EMERGENCY_SMS_RECIPIENT}?`,
+    [
+      { text: "Để sau", style: "cancel", onPress: onDismiss },
+      {
+        text: "Mở tin nhắn",
+        onPress: async () => {
+          try {
+            await sendEmergencySOSviaSMS(input);
+            onDismiss?.();
+          } catch (error) {
+            Toast.show({
+              type: "error",
+              text1: "Không thể mở tin nhắn SMS",
+              text2: error instanceof Error ? error.message : `Vui lòng gửi SMS tới ${EMERGENCY_SMS_RECIPIENT}.`,
+            });
+          }
+        },
+      },
+    ],
+    { cancelable: false },
+  );
+}
+
 export default function SOSRequestScreen() {
-  const { user, isAuthenticated } = useSelector((state: RootState) => state.auth);
-  const userPhone = user?.phone;
+  const userPhone = useSelector((state: RootState) => state.auth.user?.phone);
 
   const [locationMode, setLocationMode] = useState<LocationMode>("CURRENT_GPS");
   const [selectedSupplies, setSelectedSupplies] = useState<string[]>([]);
   const [hasPendingSelf, setHasPendingSelf] = useState(false);
-  const queryClient = useQueryClient();
+  const submitMutation = useSubmitSOSMutation();
 
   // Search Address Goong states
   const [searchQuery, setSearchQuery] = useState("");
@@ -220,50 +249,17 @@ export default function SOSRequestScreen() {
     async (suggestion: GoongPrediction) => {
       setIsSearching(true);
       try {
-        // 1. Gọi Goong Geocode API bằng địa chỉ gợi ý
-        const geocodeResult = await geocodeAddress(suggestion.description);
-        let lat: number | null = null;
-        let lng: number | null = null;
-        let resolvedAddress = suggestion.description;
-
-        if (geocodeResult && geocodeResult.geometry?.location) {
-          lat = geocodeResult.geometry.location.lat;
-          lng = geocodeResult.geometry.location.lng;
-          resolvedAddress =
-            geocodeResult.formatted_address || suggestion.description;
-        } else {
-          // Fallback expo-location geocoder nếu Goong geocode không có kết quả
-          const [expoResult] = await Location.geocodeAsync(
-            suggestion.description,
-          );
-          if (expoResult) {
-            lat = expoResult.latitude;
-            lng = expoResult.longitude;
-          }
-        }
-
-        if (lat !== null && lng !== null && !isNaN(lat) && !isNaN(lng)) {
-          setValue("latitude", lat);
-          setValue("longitude", lng);
-          setValue("locationAddress", resolvedAddress);
-          setSelectedLocationCoords({ lat, lng });
-          setSuggestions([]);
-          skipSearchRef.current = true;
-          setSearchQuery(resolvedAddress);
-          Toast.show({
-            type: "success",
-            text1: "Đã xác định vị trí",
-            text2: resolvedAddress,
-          });
-        } else {
-          Toast.show({
-            type: "error",
-            text1: "Lỗi địa chỉ",
-            text2: "Không thể xác định tọa độ từ địa chỉ đã chọn.",
-          });
-        }
+        const { latitude, longitude, address } = await resolveAddress(suggestion.description);
+        setValue("latitude", latitude);
+        setValue("longitude", longitude);
+        setValue("locationAddress", address);
+        setSelectedLocationCoords({ lat: latitude, lng: longitude });
+        setSuggestions([]);
+        skipSearchRef.current = true;
+        setSearchQuery(address);
+        Toast.show({ type: "success", text1: "Đã xác định vị trí", text2: address });
       } catch (err) {
-        console.error("Lỗi lấy tọa độ từ địa chỉ Goong:", err);
+        console.error("Lỗi lấy tọa độ từ địa chỉ:", err);
         Toast.show({
           type: "error",
           text1: "Lỗi định vị",
@@ -287,215 +283,50 @@ export default function SOSRequestScreen() {
     }
   }, []);
 
-  // Mutation quản lý gửi yêu cầu cứu hộ qua React Query
-  const submitMutation = useMutation({
-    mutationFn: async (data: SOSFormValues) => {
-      const userDesc = (data.content || "").trim();
-      const suppliesParagraph =
-        selectedSupplies.length > 0
-          ? `Nhu yếu phẩm cần hỗ trợ: ${selectedSupplies.join(", ")}.`
-          : "";
+  const onSubmit = (data: SOSFormValues) => {
+    if (submitMutation.isPending) return;
 
-      const finalContent = [userDesc, suppliesParagraph]
-        .filter(Boolean)
-        .join("\n\n");
+    const description = data.content.trim();
+    const input: CreateSOSInput = {
+      requestType: locationMode === "CURRENT_GPS" ? "SELF" : "OTHER",
+      reporterPhone: data.reporterPhone.trim(),
+      content: selectedSupplies.length
+        ? `${description}\n\nNhu yếu phẩm cần hỗ trợ: ${selectedSupplies.join(", ")}.`
+        : description,
+      latitude: data.latitude,
+      longitude: data.longitude,
+      address: data.locationAddress,
+    };
 
-      return await submitSOSRequest({
-        requestType: locationMode === "CURRENT_GPS" ? "SELF" : "OTHER",
-        reporterPhone: data.reporterPhone.trim(),
-        content: finalContent,
-        latitude: Number(data.latitude),
-        longitude: Number(data.longitude),
-        address: data.locationAddress || undefined,
-      });
-    },
-    onSuccess: (result, variables) => {
-      if (locationMode === "CURRENT_GPS") {
-        setHasPendingSelf(true);
-      }
+    submitMutation.mutate(input, {
+      onSuccess: (result) => {
+        if (input.requestType === "SELF") setHasPendingSelf(true);
 
-      queryClient.invalidateQueries({ queryKey: ["my-sos-requests"] });
-      queryClient.invalidateQueries({ queryKey: ["active-synced-sos"] });
-
-      if (result.mode === "ONLINE") {
-        Toast.show({
-          type: "success",
-          text1: "Gửi cứu hộ thành công!",
-          text2: "Yêu cầu khẩn cấp của bạn đã được chuyển tới Đội cứu hộ.",
-          visibilityTime: 6000,
-        });
-        handleBack();
-      } else {
-        // Mode OFFLINE hoặc OFFLINE_FALLBACK khi mất kết nối mạng
-        Toast.show({
-          type: "info",
-          text1: "Đã lưu ngoại tuyến",
-          text2:
-            "Không có kết nối mạng. Yêu cầu cứu hộ đã được lưu an toàn trên máy.",
-          visibilityTime: 4000,
-        });
-
-        const userDesc = (variables.content || "").trim();
-        const suppliesParagraph =
-          selectedSupplies.length > 0
-            ? `Nhu yếu phẩm cần hỗ trợ: ${selectedSupplies.join(", ")}.`
-            : "";
-        const finalContent = [userDesc, suppliesParagraph]
-          .filter(Boolean)
-          .join("\n\n");
-
-        if (isAuthenticated) {
-          Alert.alert(
-            "Mất kết nối Internet",
-            "Yêu cầu đã được lưu vào máy. Bạn có muốn gửi tin nhắn SMS cứu hộ khẩn cấp tới tổng đài 0382452672 ngay bây giờ?",
-            [
-              {
-                text: "Để sau",
-                style: "cancel",
-                onPress: () => handleBack(),
-              },
-              {
-                text: "Gửi SMS ngay",
-                style: "destructive",
-                onPress: async () => {
-                  try {
-                    await sendEmergencySOSviaSMS({
-                      content: finalContent,
-                      latitude: Number(variables.latitude),
-                      longitude: Number(variables.longitude),
-                    });
-                  } catch (smsErr: any) {
-                    Toast.show({
-                      type: "error",
-                      text1: "Không thể mở tin nhắn SMS",
-                      text2:
-                        smsErr?.message || "Vui lòng tự gửi SMS tới 0382452672",
-                    });
-                  } finally {
-                    handleBack();
-                  }
-                },
-              },
-            ],
-            { cancelable: false },
-          );
-        } else {
-          Alert.alert(
-            "Mất kết nối Internet",
-            "Yêu cầu cứu hộ đã được lưu an toàn vào máy. Tính năng gửi tin nhắn SMS cứu hộ khẩn cấp yêu cầu bạn phải đăng nhập tài khoản.",
-            [
-              {
-                text: "Đóng",
-                style: "cancel",
-                onPress: () => handleBack(),
-              },
-              {
-                text: "Đăng nhập",
-                onPress: () => {
-                  handleBack();
-                  router.push("/(auth)/login");
-                },
-              },
-            ],
-            { cancelable: false },
-          );
-        }
-      }
-    },
-    onError: (error: any, variables: SOSFormValues) => {
-      console.error("SOS Submit Error:", error);
-      const userDesc = (variables.content || "").trim();
-      const suppliesParagraph =
-        selectedSupplies.length > 0
-          ? `Nhu yếu phẩm cần hỗ trợ: ${selectedSupplies.join(", ")}.`
-          : "";
-      const finalContent = [userDesc, suppliesParagraph]
-        .filter(Boolean)
-        .join("\n\n");
-
-      const handleShowErrorToast = () => {
-        if (error instanceof ApiError) {
+        if (result.mode === "ONLINE") {
           Toast.show({
-            type: "error",
-            text1: `Lỗi (${error.code})`,
-            text2: error.message,
+            type: "success",
+            text1: "Gửi cứu hộ thành công!",
+            text2: "Máy chủ đã tiếp nhận yêu cầu cứu hộ của bạn.",
+            visibilityTime: 6000,
           });
-        } else {
-          Toast.show({
-            type: "error",
-            text1: "Lỗi gửi yêu cầu",
-            text2: error?.message || "Đã xảy ra lỗi khi gửi yêu cầu cứu hộ.",
-          });
+          handleBack();
+          return;
         }
-      };
 
-      if (isAuthenticated) {
-        Alert.alert(
-          "Lỗi kết nối mạng",
-          "Không thể gửi yêu cầu cứu hộ qua mạng. Bạn có muốn chuyển sang gửi tin nhắn SMS khẩn cấp tới 0382452672?",
-          [
-            {
-              text: "Hủy",
-              style: "cancel",
-              onPress: handleShowErrorToast,
-            },
-            {
-              text: "Gửi SMS ngay",
-              style: "destructive",
-              onPress: async () => {
-                try {
-                  await sendEmergencySOSviaSMS({
-                    content: finalContent,
-                    latitude: Number(variables.latitude),
-                    longitude: Number(variables.longitude),
-                  });
-                } catch (smsErr: any) {
-                  Toast.show({
-                    type: "error",
-                    text1: "Không thể mở tin nhắn SMS",
-                    text2:
-                      smsErr?.message || "Vui lòng tự gửi SMS tới 0382452672",
-                  });
-                } finally {
-                  handleBack();
-                }
-              },
-            },
-          ],
-          { cancelable: false },
-        );
-      } else {
-        Alert.alert(
-          "Lỗi gửi yêu cầu",
-          "Không thể gửi yêu cầu cứu hộ qua mạng. Bạn cần đăng nhập tài khoản để sử dụng tính năng gửi SMS cứu hộ khẩn cấp.",
-          [
-            {
-              text: "Đóng",
-              style: "cancel",
-              onPress: handleShowErrorToast,
-            },
-            {
-              text: "Đăng nhập",
-              onPress: () => {
-                handleShowErrorToast();
-                router.push("/(auth)/login");
-              },
-            },
-          ],
-          { cancelable: false },
-        );
-      }
-    },
-
-  });
-
-  const onSubmit = useCallback(
-    (data: SOSFormValues) => {
-      if (submitMutation.isPending) return;
-      submitMutation.mutate(data);
-    },
-    [submitMutation],
-  );
+        const message = result.mode === "OFFLINE"
+          ? "Thiết bị đang ngoại tuyến."
+          : "Chưa xác nhận được máy chủ đã nhận yêu cầu.";
+        offerEmergencySMS(input, "Đã lưu yêu cầu trên máy", message, handleBack);
+      },
+      onError: (error) => {
+        console.error("SOS Submit Error:", error);
+        const title = error instanceof SOSLocalSaveError
+          ? "Chưa lưu được yêu cầu trên máy"
+          : "Chưa xác nhận được yêu cầu";
+        offerEmergencySMS(input, title, "Bạn có thể giữ lại nội dung để thử lại.");
+      },
+    });
+  };
 
   return (
     <KeyboardAvoidingView
@@ -540,8 +371,6 @@ export default function SOSRequestScreen() {
             </View>
           )}
 
-
-
           {/* Tab 2: Manual Goong Search */}
           {locationMode === "MANUAL_SEARCH" && (
             <View className="mt-4">
@@ -572,7 +401,7 @@ export default function SOSRequestScreen() {
                   <Ionicons name="checkmark-circle" size={16} color="#059669" />
                   <View className="ml-2 flex-1">
                     <Text className="text-xs font-bold text-emerald-800 dark:text-emerald-200">
-                      Đã xác định tọa độ từ Goong:
+                    Đã xác định tọa độ:
                     </Text>
                     <Text className="text-[11px] text-emerald-700 dark:text-emerald-300">
                       Tọa độ: {selectedLocationCoords.lat.toFixed(5)},{" "}
@@ -630,7 +459,6 @@ export default function SOSRequestScreen() {
             vị trí và hỗ trợ bạn tốt nhất.
           </Text>
         </View>
-
 
         {/* Action Buttons */}
         <View className="flex-row gap-3">

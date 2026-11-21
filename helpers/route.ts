@@ -126,115 +126,83 @@ export function calculateDirectMetrics(
   };
 }
 
-/**
- * Tìm điểm và index trên route gần nhất với vị trí hiện tại (theo khoảng cách Haversine).
- */
-export function findNearestRoutePointIndex(
-  coordinates: number[][],
-  currentLat: number,
-  currentLng: number,
-  minIndex: number = 0,
-): number {
-  if (!coordinates || coordinates.length === 0) return 0;
-
-  const startIndex = Math.max(0, Math.min(minIndex, coordinates.length - 1));
-  let nearestIndex = startIndex;
-  let minDistance = Infinity;
-
-  for (let i = startIndex; i < coordinates.length; i++) {
-    const point = coordinates[i];
-    // point là [longitude, latitude]
-    const distance = calculateDistanceMeters(
-      currentLat,
-      currentLng,
-      point[1],
-      point[0],
-    );
-
-    if (distance < minDistance) {
-      minDistance = distance;
-      nearestIndex = i;
+// Index immutable route geometry once. Each block covers consecutive vertices.
+export function indexRoute(coordinates: number[][]) {
+  const distances = new Array<number>(coordinates.length);
+  const blocks = [];
+  let distance = 0;
+  for (let i = coordinates.length - 1; i >= 0; i--) {
+    if (i + 1 < coordinates.length) {
+      const [lng, lat] = coordinates[i];
+      const [nextLng, nextLat] = coordinates[i + 1];
+      distance += calculateDistanceMeters(lat, lng, nextLat, nextLng);
     }
+    distances[i] = distance;
   }
-
-  return nearestIndex;
+  for (let start = 0; start < coordinates.length; start += 32) {
+    const end = Math.min(start + 32, coordinates.length);
+    let [west, south] = coordinates[start];
+    let east = west, north = south;
+    for (let i = start + 1; i < end; i++) {
+      const [lng, lat] = coordinates[i];
+      west = Math.min(west, lng);
+      east = Math.max(east, lng);
+      south = Math.min(south, lat);
+      north = Math.max(north, lat);
+    }
+    blocks.push({ start, end, west, east, south, north });
+  }
+  return { coordinates, distances, blocks };
 }
 
-/**
- * Cắt tuyến đường còn lại từ vị trí hiện tại đến đích:
- */
-export function getRemainingRouteCoordinates(
-  coordinates: number[][],
-  currentLat?: number | null,
-  currentLng?: number | null,
-  lastIndex: number = 0,
-  includeCurrentLocation: boolean = true,
-): { remainingCoordinates: number[][]; nearestIndex: number } {
-  if (!coordinates || coordinates.length === 0) {
-    return { remainingCoordinates: [], nearestIndex: 0 };
-  }
-
-  // Nếu tọa độ hiện tại không hợp lệ, giữ nguyên route gốc
-  if (!currentLat || !currentLng) {
-    return { remainingCoordinates: coordinates, nearestIndex: lastIndex };
-  }
-
-  const candidateIndex = findNearestRoutePointIndex(
-    coordinates,
-    currentLat,
-    currentLng,
-    lastIndex,
-  );
-
-  const distToRoute = calculateDistanceMeters(
-    currentLat,
-    currentLng,
-    coordinates[candidateIndex][1],
-    coordinates[candidateIndex][0],
-  );
-
-  const isOnRoute = distToRoute <= 45;
-
-  // Nếu xe đang bám đường (<= 45m), cập nhật nearestIndex và cắt lộ trình theo điểm đó.
-  // Nếu xe đã đi chệch khỏi đường (> 45m), GIỮ NGUYÊN lastIndex (không nhảy cóc điểm gần nhất tới cuối đường),
-  // và giữ nguyên đoạn đường còn lại từ vị trí xe đã rời đi.
-  const nearestIndex = isOnRoute ? candidateIndex : lastIndex;
-  const sliced = coordinates.slice(nearestIndex);
-
-  const shouldAttach =
-    isOnRoute &&
-    includeCurrentLocation &&
-    (currentLat !== 0 || currentLng !== 0);
-
-  const remainingCoordinates: number[][] = shouldAttach
-    ? [[currentLng, currentLat], ...sliced]
-    : sliced.length >= 2
-      ? sliced
-      : coordinates.slice(-2);
-
+// Conservative bounds include the rounding in calculateDistanceMeters.
+// At the date line or poles only latitude is used to prune candidates.
+export function nearbyBounds(lat: number, lng: number, meters: number) {
+  const latitudeMargin = (meters + 1) / 110000;
+  const maxLatitude = Math.min(90, Math.abs(lat) + latitudeMargin);
+  const longitudeMargin = latitudeMargin / Math.cos(maxLatitude * Math.PI / 180);
+  const crossesDateLine = Math.abs(lng) + longitudeMargin >= 180;
   return {
-    remainingCoordinates,
-    nearestIndex,
+    south: lat - latitudeMargin, north: lat + latitudeMargin,
+    west: crossesDateLine ? -Infinity : lng - longitudeMargin,
+    east: crossesDateLine ? Infinity : lng + longitudeMargin,
   };
 }
 
-/**
- * Tính tổng chiều dài (mét) của một chuỗi tọa độ (polyline) dạng [[lng, lat], ...]
- */
-export function calculatePolylineDistanceMeters(
-  coordinates?: number[][] | null,
-): number {
-  if (!coordinates || coordinates.length < 2) return 0;
-  let total = 0;
-  for (let i = 0; i < coordinates.length - 1; i++) {
-    total += calculateDistanceMeters(
-      coordinates[i][1],
-      coordinates[i][0],
-      coordinates[i + 1][1],
-      coordinates[i + 1][0],
-    );
+export function getRemainingRouteCoordinates(
+  route: ReturnType<typeof indexRoute>, currentLat: number | null | undefined,
+  currentLng: number | null | undefined, lastIndex: number, includeCurrentLocation: boolean,
+) {
+  const { coordinates, distances, blocks } = route;
+  if (!coordinates.length || currentLat == null || currentLng == null ||
+      !Number.isFinite(currentLat) || !Number.isFinite(currentLng)) {
+    return { remainingCoordinates: coordinates, nearestIndex: lastIndex, distance: distances[0] ?? 0 };
   }
-  return Math.round(total);
+  const radius = 45;
+  const bounds = nearbyBounds(currentLat, currentLng, radius);
+  let nearestIndex = lastIndex;
+  let bestDistance = Infinity;
+  for (const block of blocks) {
+    if (block.end <= lastIndex || block.north < bounds.south || block.south > bounds.north ||
+        block.east < bounds.west || block.west > bounds.east) continue;
+    for (let i = Math.max(lastIndex, block.start); i < block.end; i++) {
+      const [lng, lat] = coordinates[i];
+      const distance = calculateDistanceMeters(currentLat, currentLng, lat, lng);
+      if (distance <= radius && distance < bestDistance) {
+        nearestIndex = i;
+        bestDistance = distance;
+      }
+    }
+  }
+  const attach = includeCurrentLocation && Number.isFinite(bestDistance);
+  // Keep two points for MapLibre when the last vertex has been reached.
+  const start = attach ? nearestIndex : Math.min(nearestIndex, Math.max(0, coordinates.length - 2));
+  const suffix = start === 0 ? coordinates : coordinates.slice(start);
+  return {
+    remainingCoordinates: attach ? [[currentLng, currentLat], ...suffix] : suffix,
+    nearestIndex,
+    distance: distances[start] + (attach ? bestDistance : 0),
+  };
 }
 
 /**
@@ -354,6 +322,20 @@ export interface SnappedPointResult {
   isSnapped: boolean;
   segmentIndex: number;
   bearing?: number;
+}
+
+/** Try the last matching segment first, then wrap around for GPS jumps and loops. */
+export function findNearbySegment(lat: number, lng: number, coordinates: number[][], radius: number, hint: number) {
+  const count = coordinates.length - 1;
+  const margin = radius / 111132; // Same latitude scale as projectPointOnSegment.
+  for (let offset = 0; offset < count; offset++) {
+    const i = (Math.max(0, hint) + offset) % count;
+    const [aLng, aLat] = coordinates[i];
+    const [bLng, bLat] = coordinates[i + 1];
+    if (lat < Math.min(aLat, bLat) - margin || lat > Math.max(aLat, bLat) + margin) continue;
+    if (projectPointOnSegment(lat, lng, aLat, aLng, bLat, bLng).distanceMeters <= radius) return i;
+  }
+  return -1;
 }
 
 /**

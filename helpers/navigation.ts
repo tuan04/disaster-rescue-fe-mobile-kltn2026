@@ -1,4 +1,4 @@
-import { calculateDistanceMeters, formatRouteDistance } from "@/helpers/route";
+import { calculateDistanceMeters, formatRouteDistance, nearbyBounds } from "@/helpers/route";
 import type { RouteResponse, StepDto } from "@/types/map";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 
@@ -155,11 +155,14 @@ export function getNavigationProgress(
     // 1. Tìm segment gần vị trí xe nhất (duyệt toàn bộ steps qua start_location và end_location)
     let bestIndex = activeIndex;
     let minSegmentDist = Infinity;
+    const bounds = nearbyBounds(currentLat, currentLng, 35);
 
     for (let i = 0; i < steps.length; i++) {
       const s1 = steps[i]?.start_location;
       const s2 = steps[i]?.end_location || steps[i + 1]?.start_location;
       if (s1 && s2) {
+        if (Math.max(s1.lat, s2.lat) < bounds.south || Math.min(s1.lat, s2.lat) > bounds.north ||
+            Math.max(s1.lng, s2.lng) < bounds.west || Math.min(s1.lng, s2.lng) > bounds.east) continue;
         const segDist = distanceToSegmentMeters(
           currentLat,
           currentLng,
@@ -171,6 +174,7 @@ export function getNavigationProgress(
         if (segDist < minSegmentDist) {
           minSegmentDist = segDist;
           bestIndex = i;
+          if (segDist === 0) break;
         }
       }
     }
