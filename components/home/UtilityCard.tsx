@@ -16,7 +16,7 @@ export default function UtilityCard({
 }: UtilityCardProps) {
   return (
     <Pressable
-      className={`w-1/4 items-center px-1 py-2 active:opacity-70 ${className}`}
+      className={`w-1/4 items-center py-2 active:opacity-70 ${className}`}
       onPress={onPress}
     >
       <View

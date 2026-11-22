@@ -16,7 +16,8 @@ export const pointTypeLabel: Record<PointType, string> = {
 export const rescueStatusLabel: Record<RequestStatus, string> = {
   PENDING: "Đang chờ cứu trợ",
   ACCEPTED: "Đã được tiếp nhận",
-  COMPLETED: "Cứu hộ thành công",
+  COMPLETED: "Đã an toàn",
+  SAFE: "Đã an toàn"
 };
 
 export const emergencyLevelLabel: Record<EmergencyLevel, string> = {

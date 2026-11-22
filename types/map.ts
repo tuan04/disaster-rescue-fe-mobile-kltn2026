@@ -6,7 +6,7 @@ export type HazardType =
   | "POWER_LINE_DOWN";
 
 export type EmergencyLevel = "LOW" | "MEDIUM" | "HIGH";
-export type RequestStatus = "PENDING" | "ACCEPTED" | "COMPLETED";
+export type RequestStatus = "PENDING" | "ACCEPTED" | "COMPLETED" | "SAFE";
 export type RequestSource = "SOCIAL" | "APP" | "SMS";
 export type HazardStatus = "ACTIVE" | "RESOLVED" | "REJECTED";
 export type SafePointType =

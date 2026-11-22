@@ -1,8 +1,10 @@
 import Badge from "@/components/common/Badge";
 import Button from "@/components/common/Button";
+import FormInput from "@/components/common/FormInput";
 import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
-import { useAppTheme } from "@/constants/theme";
+import Section from "@/components/common/Section";
+import { Spacing, useAppTheme } from "@/constants/theme";
 import {
   useMyProfileQuery,
   useUpdateMyProfileMutation,
@@ -16,13 +18,13 @@ import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
 import {
   ActivityIndicator,
   Alert,
   Platform,
   Pressable,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -89,6 +91,20 @@ const formatDateToDisplay = (dateStr?: string | null): string => {
   return dateStr;
 };
 
+type ProfileFormValues = {
+  fullName: string;
+};
+
+type FixedInfoItem = {
+  key: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+  label: string;
+  value: string;
+  locked?: boolean;
+  valueClassName?: string;
+  labelClassName?: string;
+};
+
 export default function ProfileScreen() {
   const theme = useAppTheme();
   const { isAuthenticated } = useSelector((state: RootState) => state.auth);
@@ -97,11 +113,19 @@ export default function ProfileScreen() {
   const {
     data: profile,
     isLoading: isProfileLoading,
-    refetch: refetchProfile,
   } = useMyProfileQuery(isAuthenticated);
 
   // Form states (Editable fields)
-  const [fullName, setFullName] = useState("");
+  const {
+    control,
+    handleSubmit,
+    setValue,
+    setError,
+    clearErrors,
+    formState: { errors },
+  } = useForm<ProfileFormValues>({
+    defaultValues: { fullName: "" },
+  });
   const [sex, setSex] = useState<Sex>("MALE");
   const [birthDate, setBirthDate] = useState<string>("");
   const [avatarFile, setAvatarFile] = useState<AvatarFile | null>(null);
@@ -113,9 +137,6 @@ export default function ProfileScreen() {
     new Date(2000, 0, 1),
   );
 
-  // Validation error state
-  const [fullNameError, setFullNameError] = useState<string | null>(null);
-
   // Chuyển hướng về login nếu chưa đăng nhập
   useEffect(() => {
     if (!isAuthenticated) {
@@ -126,7 +147,7 @@ export default function ProfileScreen() {
   // Đồng bộ form state khi profile được tải về
   useEffect(() => {
     if (profile) {
-      setFullName(profile.fullName || "");
+      setValue("fullName", profile.fullName || "");
       setSex((profile.sex as Sex) || "MALE");
       setBirthDate(profile.birthDate || "");
       if (profile.birthDate) {
@@ -137,9 +158,9 @@ export default function ProfileScreen() {
       }
       setAvatarPreviewUri(profile.avatarUrl || null);
       setAvatarFile(null);
-      setFullNameError(null);
+      clearErrors("fullName");
     }
-  }, [profile]);
+  }, [profile, setValue, clearErrors]);
 
   // Mutation cập nhật thông tin cá nhân
   const updateMutation = useUpdateMyProfileMutation(() => {
@@ -184,18 +205,18 @@ export default function ProfileScreen() {
   };
 
   // Lưu thông tin
-  const handleSave = () => {
+  const handleSave = handleSubmit(({ fullName }) => {
     const trimmedName = fullName.trim();
     if (!trimmedName) {
-      setFullNameError("Họ và tên không được để trống");
+      setError("fullName", { message: "Họ và tên không được để trống" });
       return;
     }
     if (trimmedName.length > 100) {
-      setFullNameError("Họ và tên không được vượt quá 100 ký tự");
+      setError("fullName", {
+        message: "Họ và tên không được vượt quá 100 ký tự",
+      });
       return;
     }
-
-    setFullNameError(null);
 
     updateMutation.mutate({
       fullName: trimmedName,
@@ -203,14 +224,83 @@ export default function ProfileScreen() {
       birthDate: birthDate || undefined,
       avatar: avatarFile || undefined,
     });
-  };
+  });
 
   const roleMeta = getRoleMeta(profile?.role);
   const volunteer = profile?.volunteerProfile;
 
+  const fixedInfoItems: FixedInfoItem[] = [
+    {
+      key: "phone",
+      icon: "call-outline",
+      label: "Số điện thoại đăng nhập",
+      value: profile?.phone || "Chưa có",
+      locked: true,
+      valueClassName: "font-mono text-xs font-bold text-slate-800 dark:text-slate-200",
+    },
+    {
+      key: "role",
+      icon: "shield-outline",
+      label: "Vai trò hệ thống",
+      value: roleMeta.label,
+      locked: true,
+      valueClassName: "text-xs font-semibold text-slate-800 dark:text-slate-200",
+    },
+    ...(volunteer?.cccdNumber
+      ? [
+          {
+            key: "cccd",
+            icon: "id-card-outline" as const,
+            label: "Số CCCD / CMND",
+            value: volunteer.cccdNumber,
+            locked: true,
+            valueClassName:
+              "font-mono text-xs font-medium text-slate-800 dark:text-slate-200",
+          },
+        ]
+      : []),
+    ...(volunteer?.teamName
+      ? [
+          {
+            key: "team",
+            icon: "people-outline" as const,
+            label: "Đội cứu hộ",
+            value: volunteer.teamName,
+            locked: true,
+            valueClassName:
+              "text-xs font-semibold text-sky-700 dark:text-sky-300",
+          },
+        ]
+      : []),
+    ...(volunteer?.currentRoleInTeam
+      ? [
+          {
+            key: "teamRole",
+            icon: "ribbon-outline" as const,
+            label: "Vai trò trong đội",
+            value:
+              volunteer.currentRoleInTeam === "LEADER"
+                ? "Đội trưởng"
+                : "Thành viên",
+            valueClassName:
+              "text-xs font-medium text-slate-700 dark:text-slate-300",
+          },
+        ]
+      : []),
+    {
+      key: "accountId",
+      label: "Mã tài khoản",
+      value: profile?.id || "---",
+      labelClassName: "text-[11px] text-slate-400",
+      valueClassName: "font-mono text-[10px] text-slate-400",
+    },
+  ];
+
   return (
     <ScreenContainer
       scrollable={true}
+      noPaddingHorizontal
+      style={{ paddingTop: 0 }}
       header={
         <Header
           title="Thông tin cá nhân"
@@ -228,9 +318,9 @@ export default function ProfileScreen() {
           </Text>
         </View>
       ) : (
-        <View className="pb-10">
+        <View style={{ gap: 5 }}>
           {/* Avatar & Badges Section */}
-          <View className="items-center mb-6 pt-2">
+          <Section className="items-center py-4">
             <View className="relative">
               <TouchableOpacity
                 activeOpacity={0.8}
@@ -296,57 +386,22 @@ export default function ProfileScreen() {
                 />
               )}
             </View>
-          </View>
+          </Section>
 
           {/* PHẦN 1: THÔNG TIN CÓ THỂ CHỈNH SỬA */}
-          <View className="mb-5 bg-surface rounded-2xl p-4 border border-slate-100 dark:border-slate-800 shadow-sm">
-            <View className="flex-row items-center gap-1.5 mb-3">
-              <Ionicons
-                name="create-outline"
-                size={16}
-                color={theme.colors.primary}
-              />
-              <Text className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Thông tin có thể chỉnh sửa
-              </Text>
-            </View>
-
+          <Section title="Thông tin có thể chỉnh sửa">
             {/* 1. Họ và tên */}
-            <View className="mb-4">
-              <Text className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                Họ và tên <Text className="text-rose-500">*</Text>
-              </Text>
-              <View
-                className={`flex-row items-center rounded-xl border bg-white dark:bg-slate-900 px-3.5 py-2.5 ${
-                  fullNameError
-                    ? "border-rose-500"
-                    : "border-slate-200 dark:border-slate-800"
-                }`}
-              >
-                <Ionicons
-                  name="person-outline"
-                  size={18}
-                  color={fullNameError ? "#f43f5e" : theme.colors.textMuted}
-                  style={{ marginRight: 8 }}
-                />
-                <TextInput
-                  value={fullName}
-                  onChangeText={(val) => {
-                    setFullName(val);
-                    if (fullNameError) setFullNameError(null);
-                  }}
-                  placeholder="Nhập họ và tên đầy đủ"
-                  placeholderTextColor={theme.colors.textMuted}
-                  maxLength={100}
-                  className="flex-1 text-sm font-medium text-slate-800 dark:text-slate-100 p-0"
-                />
-              </View>
-              {fullNameError && (
-                <Text className="text-xs text-rose-500 mt-1">
-                  {fullNameError}
-                </Text>
-              )}
-            </View>
+            <FormInput
+              control={control}
+              name="fullName"
+              label="Họ và tên *"
+              icon="account-outline"
+              placeholder="Nhập họ và tên đầy đủ"
+              maxLength={100}
+              showCharCount
+              wrapperClassName="mb-4"
+              error={errors.fullName?.message}
+            />
 
             {/* 2. Giới tính */}
             <View className="mb-4">
@@ -450,132 +505,59 @@ export default function ProfileScreen() {
                 />
               )}
             </View>
-          </View>
+          </Section>
 
           {/* PHẦN 2: THÔNG TIN ĐỊNH DANH CỐ ĐỊNH (KHÔNG ĐƯỢC PHÉP CHỈNH SỬA) */}
-          <View className="mb-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-4">
-            <View className="flex-row items-center justify-between mb-3 border-b border-slate-200/60 dark:border-slate-800 pb-2">
-              <View className="flex-row items-center gap-1.5">
-                <Ionicons name="lock-closed" size={14} color="#64748b" />
-                <Text className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                  Thông tin định danh cố định
-                </Text>
-              </View>
+          <Section
+            title="Thông tin định danh cố định"
+            headerRight={
               <Text className="text-[11px] text-slate-400 italic">
                 Không thể chỉnh sửa
               </Text>
-            </View>
-
-            {/* Số điện thoại (Khóa) */}
-            <View className="flex-row items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800/60">
-              <View className="flex-row items-center gap-2">
-                <Ionicons name="call-outline" size={16} color="#64748b" />
-                <Text className="text-xs text-slate-500 dark:text-slate-400">
-                  Số điện thoại đăng nhập
-                </Text>
-              </View>
-              <View className="flex-row items-center gap-1.5">
-                <Text className="font-mono text-xs font-bold text-slate-800 dark:text-slate-200">
-                  {profile?.phone || "Chưa có"}
-                </Text>
-                <Ionicons name="lock-closed" size={12} color="#94a3b8" />
-              </View>
-            </View>
-
-            {/* Vai trò trong hệ thống (Khóa) */}
-            <View className="flex-row items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800/60">
-              <View className="flex-row items-center gap-2">
-                <Ionicons name="shield-outline" size={16} color="#64748b" />
-                <Text className="text-xs text-slate-500 dark:text-slate-400">
-                  Vai trò hệ thống
-                </Text>
-              </View>
-              <View className="flex-row items-center gap-1.5">
-                <Text className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                  {roleMeta.label}
-                </Text>
-                <Ionicons name="lock-closed" size={12} color="#94a3b8" />
-              </View>
-            </View>
-
-            {/* Hồ sơ Đội cứu hộ (nếu có) */}
-            {volunteer && (
-              <>
-                {volunteer.cccdNumber && (
-                  <View className="flex-row items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800/60">
-                    <View className="flex-row items-center gap-2">
-                      <Ionicons
-                        name="id-card-outline"
-                        size={16}
-                        color="#64748b"
-                      />
-                      <Text className="text-xs text-slate-500 dark:text-slate-400">
-                        Số CCCD / CMND
+            }
+          >
+            <View className="gap-2">
+              {fixedInfoItems.map((item, idx) => {
+                const isLast = idx === fixedInfoItems.length - 1;
+                return (
+                  <View
+                    key={item.key}
+                    className={`flex-row items-center justify-between py-2.5 ${
+                      isLast
+                        ? ""
+                        : "border-b border-slate-100 dark:border-slate-800/60"
+                    }`}
+                  >
+                    <View className="flex-row items-center gap-2.5">
+                      {item.icon ? (
+                        <Ionicons name={item.icon} size={16} color="#64748b" />
+                      ) : null}
+                      <Text
+                        className={
+                          item.labelClassName ||
+                          "text-xs text-slate-500 dark:text-slate-400"
+                        }
+                      >
+                        {item.label}
                       </Text>
                     </View>
                     <View className="flex-row items-center gap-1.5">
-                      <Text className="font-mono text-xs font-medium text-slate-800 dark:text-slate-200">
-                        {volunteer.cccdNumber}
-                      </Text>
-                      <Ionicons name="lock-closed" size={12} color="#94a3b8" />
+                      <Text className={item.valueClassName}>{item.value}</Text>
+                      {item.locked ? (
+                        <Ionicons name="lock-closed" size={12} color="#94a3b8" />
+                      ) : null}
                     </View>
                   </View>
-                )}
-
-                {volunteer.teamName && (
-                  <View className="flex-row items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800/60">
-                    <View className="flex-row items-center gap-2">
-                      <Ionicons
-                        name="people-outline"
-                        size={16}
-                        color="#64748b"
-                      />
-                      <Text className="text-xs text-slate-500 dark:text-slate-400">
-                        Đội cứu hộ
-                      </Text>
-                    </View>
-                    <View className="flex-row items-center gap-1.5">
-                      <Text className="text-xs font-semibold text-sky-700 dark:text-sky-300">
-                        {volunteer.teamName}
-                      </Text>
-                      <Ionicons name="lock-closed" size={12} color="#94a3b8" />
-                    </View>
-                  </View>
-                )}
-
-                {volunteer.currentRoleInTeam && (
-                  <View className="flex-row items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800/60">
-                    <View className="flex-row items-center gap-2">
-                      <Ionicons
-                        name="ribbon-outline"
-                        size={16}
-                        color="#64748b"
-                      />
-                      <Text className="text-xs text-slate-500 dark:text-slate-400">
-                        Vai trò trong đội
-                      </Text>
-                    </View>
-                    <Text className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                      {volunteer.currentRoleInTeam === "LEADER"
-                        ? "Đội trưởng"
-                        : "Thành viên"}
-                    </Text>
-                  </View>
-                )}
-              </>
-            )}
-
-            {/* ID Tài khoản */}
-            <View className="flex-row items-center justify-between pt-2">
-              <Text className="text-[11px] text-slate-400">Mã tài khoản</Text>
-              <Text className="font-mono text-[10px] text-slate-400">
-                {profile?.id || "---"}
-              </Text>
+                );
+              })}
             </View>
-          </View>
+          </Section>
 
           {/* ACTION BUTTONS */}
-          <View className="flex-row gap-3 pt-2">
+          <View
+            style={{ paddingHorizontal: Spacing.screenHorizontal }}
+            className="flex-row gap-3 pt-2"
+          >
             <Button
               title="Quay lại"
               variant="outline"
