@@ -1,10 +1,12 @@
+import AppImage from "@/components/common/AppImage";
 import Button from "@/components/common/Button";
+import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
+import Section from "@/components/common/Section";
 import ChangePasswordModal from "@/components/settings/ChangePasswordModal";
 import SettingItem from "@/components/settings/SettingItem";
-import SettingSection from "@/components/settings/SettingSection";
 import UpgradeRescuerModal from "@/components/settings/UpgradeRescuerModal";
-import { ColorTokens, useTheme } from "@/constants/theme";
+import { ColorTokens, Spacing, useTheme } from "@/constants/theme";
 import { clearTokens, getAccessToken, getRefreshToken } from "@/helpers/secureStore";
 import { useMyProfileQuery } from "@/hooks/queries/useUserQueries";
 import { logoutAccount } from "@/services/auth.service";
@@ -13,7 +15,6 @@ import { logout } from "@/store/authSlice";
 import { setTheme } from "@/store/themeSlice";
 import { Ionicons } from "@expo/vector-icons";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
-import { Image } from "expo-image";
 import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
@@ -123,20 +124,16 @@ export default function Setting() {
   };
 
   return (
-    <ScreenContainer scrollable={true} className="flex-1">
-      {/* Header Title */}
-      <View className="mb-5 pt-2">
-        <Text className="text-2xl font-bold text-slate-900 dark:text-slate-50">
-          Cài đặt
-        </Text>
-        <Text className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Quản lý tài khoản và tùy chọn ứng dụng cứu hộ
-        </Text>
-      </View>
-
+    <ScreenContainer
+      scrollable={true}
+      noPaddingHorizontal
+      style={{ paddingTop: 0, gap: 5 }}
+      className="flex-1"
+      header={<Header title="Cài đặt hệ thống" showBackButton={false} style={{ minHeight: 56 }} />}
+    >
       {/* Guest Card (khi chưa đăng nhập) - Cung cấp tùy chọn Đăng nhập, Đăng ký */}
       {!isAuthenticated && (
-        <View className="mb-5 p-4 bg-surface rounded-2xl border border-slate-100 dark:border-slate-800">
+        <Section>
           <View className="flex-row items-center mb-3">
             <View
               className="w-12 h-12 rounded-full items-center justify-center mr-3.5"
@@ -175,72 +172,64 @@ export default function Setting() {
               className="flex-1"
             />
           </View>
-        </View>
+        </Section>
       )}
 
       {isAuthenticated && (
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={handleOpenProfile}
-          className="mb-5 p-4 bg-surface rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm flex-row items-center"
-        >
-          <View
-            className="w-12 h-12 rounded-full items-center justify-center mr-3.5 overflow-hidden"
-            style={{
-              backgroundColor: `${theme.colors.primary || ColorTokens.light.primary}18`,
-            }}
+        <Section>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={handleOpenProfile}
+            className="flex-row items-center"
           >
-            {profile?.avatarUrl ? (
-              <Image
-                source={{ uri: profile.avatarUrl }}
-                style={{ width: "100%", height: "100%" }}
-                contentFit="cover"
-                transition={200}
-              />
-            ) : (
-              <Ionicons
-                name="person"
-                size={24}
-                color={theme.colors.primary || ColorTokens.light.primary}
-              />
-            )}
-          </View>
-          <View className="flex-1">
-            <Text className="text-base font-bold text-slate-800 dark:text-slate-100">
-              {profile?.fullName || user?.fullName || "Người dùng"}
-            </Text>
-            <Text className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {profile?.phone || user?.phone || "Chưa cập nhật số điện thoại"}
-            </Text>
-            <View className="flex-row items-center mt-1.5">
-              <View
-                className={`px-2 py-0.5 rounded-full ${userRole === "CITIZEN"
-                  ? "bg-sky-100 dark:bg-sky-950"
-                  : "bg-amber-100 dark:bg-amber-950"
-                  }`}
-              >
-                <Text
-                  className={`text-[11px] font-bold ${userRole === "CITIZEN"
-                    ? "text-sky-700 dark:text-sky-300"
-                    : "text-amber-700 dark:text-amber-300"
+            <AppImage
+              variant="avatar"
+              source={profile?.avatarUrl}
+              width={48}
+              height={48}
+              className="mr-3.5"
+            />
+            <View className="flex-1">
+              <Text className="text-base font-bold text-slate-800 dark:text-slate-100">
+                {profile?.fullName || user?.fullName || "Người dùng"}
+              </Text>
+              <Text className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {profile?.phone || user?.phone || "Chưa cập nhật số điện thoại"}
+              </Text>
+              <View className="flex-row items-center mt-1.5">
+                <View
+                  className={`px-2 py-0.5 rounded-full ${userRole === "CITIZEN"
+                    ? "bg-sky-100 dark:bg-sky-950"
+                    : "bg-amber-100 dark:bg-amber-950"
                     }`}
                 >
-                  {userRole === "CITIZEN" ? "Người dân" : "Đội cứu hộ"}
-                </Text>
+                  <Text
+                    className={`text-[11px] font-bold ${userRole === "CITIZEN"
+                      ? "text-sky-700 dark:text-sky-300"
+                      : "text-amber-700 dark:text-amber-300"
+                      }`}
+                  >
+                    {userRole === "CITIZEN" ? "Người dân" : "Đội cứu hộ"}
+                  </Text>
+                </View>
               </View>
             </View>
-          </View>
-          <Ionicons
-            name="chevron-forward"
-            size={18}
-            color={theme.colors.textMuted}
-          />
-        </TouchableOpacity>
+            <Ionicons
+              name="chevron-forward"
+              size={18}
+              color={theme.colors.textMuted}
+            />
+          </TouchableOpacity>
+        </Section>
       )}
 
       {/* SECTION 1: TÀI KHOẢN (Chỉ hiển thị khi đã đăng nhập - Ẩn với khách) */}
       {isAuthenticated && (
-        <SettingSection title="Tài khoản">
+        <Section
+          title="Tài khoản"
+          className="px-0 pb-1 pt-3"
+          headerClassName="px-3 mb-1"
+        >
           <SettingItem
             iconName="person-outline"
             iconColor="#3b82f6"
@@ -256,7 +245,7 @@ export default function Setting() {
 
             if (verifiedStatus === "PENDING") {
               return (
-                <View className="mx-0 my-1 flex-row items-start rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-4 py-3">
+                <View className="mx-3 my-1 flex-row items-start rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-4 py-3">
                   <View className="w-9 h-9 rounded-full bg-amber-100 dark:bg-amber-900/60 items-center justify-center mr-3 mt-0.5">
                     <Ionicons name="hourglass-outline" size={20} color="#d97706" />
                   </View>
@@ -275,7 +264,7 @@ export default function Setting() {
             if (verifiedStatus === "REJECTED") {
               return (
                 <View>
-                  <View className="mx-0 mb-1 flex-row items-start rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 px-4 py-3">
+                  <View className="mx-3 mb-1 flex-row items-start rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 px-4 py-3">
                     <View className="w-9 h-9 rounded-full bg-red-100 dark:bg-red-900/60 items-center justify-center mr-3 mt-0.5">
                       <Ionicons name="close-circle-outline" size={20} color="#dc2626" />
                     </View>
@@ -321,11 +310,15 @@ export default function Setting() {
             isLast={true}
             onPress={handleOpenChangePasswordModal}
           />
-        </SettingSection>
+        </Section>
       )}
 
       {/* SECTION 2: CÀI ĐẶT ỨNG DỤNG */}
-      <SettingSection title="Cài đặt ứng dụng">
+      <Section
+        title="Cài đặt ứng dụng"
+        className="px-0 pb-1 pt-3"
+        headerClassName="px-3 mb-1"
+      >
         <SettingItem
           iconName="notifications-outline"
           iconColor="#8b5cf6"
@@ -351,10 +344,14 @@ export default function Setting() {
           isLast={true}
           onPress={(val) => handleToggleTheme(Boolean(val))}
         />
-      </SettingSection>
+      </Section>
 
       {/* SECTION 3: HỖ TRỢ & THÔNG TIN */}
-      <SettingSection title="Hỗ trợ & Thông tin">
+      <Section
+        title="Hỗ trợ & Thông tin"
+        className="px-0 pb-1 pt-3"
+        headerClassName="px-3 mb-1"
+      >
         <SettingItem
           iconName="chatbubble-ellipses-outline"
           iconColor="#10b981"
@@ -384,11 +381,14 @@ export default function Setting() {
           value="v1.0.0"
           isLast={true}
         />
-      </SettingSection>
+      </Section>
 
       {/* NÚT RỜI Ở CUỐI MÀN HÌNH (Chỉ hiển thị cho người dùng đã đăng nhập - Ẩn với khách) */}
       {isAuthenticated && (
-        <View className="mt-4 mb-6">
+        <View
+          style={{ paddingHorizontal: Spacing.screenHorizontal }}
+          className="mt-3"
+        >
           {/* Nút Đăng xuất to, nằm giữa */}
           <Button
             onPress={handleLogout}
@@ -401,7 +401,7 @@ export default function Setting() {
           {/* Nút Xóa tài khoản: chữ nhỏ, màu xám, nằm dưới cùng */}
           <TouchableOpacity
             activeOpacity={0.6}
-            className="items-center justify-center py-4 mt-2"
+            className="items-center justify-center pt-4 mt-2"
           >
             <Text className="text-xs font-medium text-slate-400 dark:text-slate-500 underline">
               XÓA TÀI KHOẢN

@@ -44,6 +44,14 @@ export const UTILITIES: UtilityItem[] = [
     route: "/(pages)/safe-point",
   },
   {
+    id: "weather",
+    label: "Thời tiết",
+    icon: "partly-sunny-outline",
+    color: ColorTokens.light.secondary,
+    bgColor: "bg-secondary/10",
+    route: "/(pages)/weather-forecast",
+  },
+  {
     id: "warehouse-point",
     label: "Kho cứu trợ",
     icon: "cube-outline",
