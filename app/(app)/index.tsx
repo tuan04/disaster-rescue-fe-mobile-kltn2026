@@ -3,7 +3,8 @@ import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import Section from "@/components/common/Section";
 import NewsCard, { NewsCardSkeleton } from "@/components/home/NewsCard";
-import UtilityCard from "@/components/home/UtilityCard";
+import UtilityCarousel from "@/components/home/UtilityCarousel";
+import WeatherWidget from "@/components/home/WeatherWidget";
 import { useAppTheme } from "@/constants/theme";
 import { useLatestNewsQuery, useMySOSRequestsQuery } from "@/hooks/queries";
 import { UTILITIES } from "@/mock/homeData";
@@ -123,16 +124,13 @@ export default function AppIndex() {
             }
         >
 
+            <WeatherWidget />
+
             <Section title="Các tiện ích">
-                <View className="flex-row flex-wrap">
-                    {visibleUtilities.map((item) => (
-                        <UtilityCard
-                            key={item.id}
-                            item={item}
-                            onPress={() => item.route && router.push(item.route as any)}
-                        />
-                    ))}
-                </View>
+                <UtilityCarousel
+                    items={visibleUtilities}
+                    onPressItem={(item) => item.route && router.push(item.route as any)}
+                />
             </Section>
 
             <Section className="gap-3">
