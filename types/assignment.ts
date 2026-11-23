@@ -38,3 +38,43 @@ export interface UpdateTeamLocationRequest {
   speed?: number | null;
   heading?: number | null;
 }
+
+export type EmergencyLevel = "LOW" | "MEDIUM" | "HIGH";
+
+export interface TeamRescueStatistics {
+  totalCompletedCases: number;
+  totalCanceledCases: number;
+  totalRejectedCases: number;
+  totalDistanceMeters: number;
+  averageDurationMinutes: number | null;
+}
+
+export interface TeamAssignmentHistoryItem {
+  assignmentId: string;
+  requestCode: string | null;
+  status: AssignmentStatus;
+  emergencyLevel: EmergencyLevel | null;
+  address: string | null;
+  content: string | null;
+  reporterPhone: string | null;
+  targetLatitude: number | null;
+  targetLongitude: number | null;
+  distanceMeters: number;
+  durationMinutes: number | null;
+  assignedAt: string | null;
+  respondedAt: string | null;
+  completedAt: string | null;
+  notes: string | null;
+}
+
+export interface AssignmentTrack {
+  assignmentId: string;
+  requestCode: string | null;
+  targetLatitude: number | null;
+  targetLongitude: number | null;
+  targetAddress: string | null;
+  totalDistanceMeters: number;
+  startedAt: string | null;
+  endedAt: string | null;
+  coordinates: [number, number][];
+}

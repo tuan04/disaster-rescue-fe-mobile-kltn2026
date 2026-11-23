@@ -416,6 +416,44 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
             </Section>
           )}
 
+          {/* 5b. Mục chuyển sang Trang Lịch sử & Hành trình cứu hộ */}
+          {isApproved && (
+            <Section>
+              <Pressable
+                onPress={() =>
+                  router.push({
+                    pathname: "/(pages)/team-rescue-history" as any,
+                    params: {
+                      teamId: team.id,
+                      teamName: team.teamName,
+                      campaignName: team.campaignName || "",
+                    },
+                  })
+                }
+                className="flex-row items-center justify-between py-1 active:opacity-75"
+              >
+                <View className="flex-row items-center flex-1 mr-3 gap-3">
+                  <Ionicons
+                    name="time-outline"
+                    size={20}
+                    color={theme.colors.primary}
+                  />
+                  <View className="flex-1">
+                    <Text className="text-sm font-bold text-text">
+                      Lịch sử & Hành trình cứu hộ
+                    </Text>
+                  </View>
+                </View>
+
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={theme.colors.textMuted}
+                />
+              </Pressable>
+            </Section>
+          )}
+
           {/* 6. Danh sách Thành viên */}
           <Section
             title="Thành viên đội"
