@@ -1,16 +1,23 @@
 import {
+  batchUpdateSOSRescueStatuses,
+  clearAllSOSRequests,
   createSOSRequest as createLocalSOSRequest,
+  getActiveSyncedSOSRequests,
   getPendingSOSRequests,
   getSOSRequestByLocalId,
   markSOSRequestFailed,
   markSOSRequestSynced,
   markSOSRequestSyncing,
+  replaceSyncedSOSRequestsFromServer,
   updateSOSContent,
   type CreateSOSInput,
   type MySOSRequestEntity,
 } from "@/database/sos-request.repository";
+import { getAccessToken } from "@/helpers/secureStore";
 import {
   createSOSRequest as createSOSRequestApi,
+  getMyServerSOSRequests,
+  getSOSStatusesBatch,
   updateSOSRequest as updateSOSRequestApi,
 } from "@/services/dispatch.service";
 import {
@@ -21,6 +28,7 @@ import Toast from "react-native-toast-message";
 
 // Mutex lock ngăn ngừa race condition (tránh gửi lặp khi mạng chập chờn)
 let isSyncing = false;
+let activeServerSyncPromise: Promise<boolean> | null = null;
 const activeRequestIds = new Set<string>();
 
 export class SOSLocalSaveError extends Error {
@@ -280,17 +288,94 @@ export async function submitSOSUpdate(
 }
 
 /**
- * 4. Khởi tạo cơ chế tự động lắng nghe mạng để đồng bộ
+ * 4. Đồng bộ trạng thái / lịch sử SOS từ Server về SQLite
+ * - Đã đăng nhập: lấy toàn bộ danh sách SOS của tài khoản từ GET /sos-requests/my
+ * - Khách vãng lai: gửi danh sách server_id đang active qua POST /sos-requests/statuses
+ */
+export async function syncSOSFromServer(): Promise<boolean> {
+  if (activeServerSyncPromise) {
+    return await activeServerSyncPromise;
+  }
+
+  activeServerSyncPromise = (async () => {
+    try {
+      if (!(await checkIsOnline())) return false;
+
+      await syncPendingSOSRequests();
+
+      const token = await getAccessToken();
+      if (token) {
+        const res = await getMyServerSOSRequests();
+        if (res.success && Array.isArray(res.data)) {
+          await replaceSyncedSOSRequestsFromServer(res.data);
+          return true;
+        }
+        return false;
+      }
+
+      const activeList = await getActiveSyncedSOSRequests();
+      const serverIds = activeList
+        .map((item) => item.server_id)
+        .filter((id): id is string => Boolean(id));
+
+      if (serverIds.length === 0) return false;
+
+      const statusRes = await getSOSStatusesBatch(serverIds);
+      if (statusRes.success && statusRes.data) {
+        const changed = await batchUpdateSOSRescueStatuses(statusRes.data);
+        return changed > 0;
+      }
+      return false;
+    } catch (error) {
+      console.warn("[SOS Sync] Failed to sync statuses from server:", error);
+      return false;
+    } finally {
+      activeServerSyncPromise = null;
+    }
+  })();
+
+  return await activeServerSyncPromise;
+}
+
+/**
+ * Xóa dữ liệu SOS của phiên trước khi đăng nhập và tải lại lịch sử SOS của tài khoản mới
+ */
+export async function handleAuthLoginSOSSync(): Promise<void> {
+  try {
+    await clearAllSOSRequests();
+    if (!(await checkIsOnline())) return;
+    const res = await getMyServerSOSRequests();
+    if (res.success && Array.isArray(res.data)) {
+      await replaceSyncedSOSRequestsFromServer(res.data);
+    }
+  } catch (error) {
+    console.warn("[SOS Sync] Failed to hydrate user SOS history on login:", error);
+  }
+}
+
+/**
+ * Giải phóng toàn bộ lịch sử SOS cục bộ khi người dùng đăng xuất
+ */
+export async function handleAuthLogoutSOSCleanup(): Promise<void> {
+  try {
+    await clearAllSOSRequests();
+  } catch (error) {
+    console.warn("[SOS Sync] Failed to clear SOS history on logout:", error);
+  }
+}
+
+/**
+ * 5. Khởi tạo cơ chế tự động lắng nghe mạng để đồng bộ
  * Gọi 1 lần trong useEffect tại Root Layout, trả về hàm dọn dẹp (cleanup)
  */
 export function initSOSAutoSync(): () => void {
   // Thử sync ngay khi khởi động ứng dụng nếu có mạng
-  syncPendingSOSRequests();
+  syncSOSFromServer();
 
   // Lắng nghe thay đổi trạng thái mạng
   const unsubscribe = onNetworkStatusChange((isOnline) => {
     if (isOnline) {
-      syncPendingSOSRequests();
+      syncSOSFromServer();
     }
   });
 

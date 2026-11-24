@@ -283,7 +283,13 @@ export default function MissionNavigationScreen() {
                 />
 
                 {/* 1. Lộ trình dẫn đường Polyline */}
-                <RoutePolyline id="navRoute" data={remainingRouteGeoJSON} />
+                <RoutePolyline
+                    id="navRoute"
+                    data={remainingRouteGeoJSON}
+                    destinationCoordinate={
+                        targetLat && targetLng ? [targetLng, targetLat] : null
+                    }
+                />
 
                 {/* 2. Vùng nguy hiểm & Icon hiểm họa dọc hành lang */}
                 <RouteHazardLayer hazards={activeRoute?.hazards} />

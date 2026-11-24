@@ -286,7 +286,13 @@ export default function RescueTeamTrackingScreen() {
           }}
         />
 
-        <RoutePolyline id="trackingRoute" data={routeGeoJSON} />
+        <RoutePolyline
+          id="trackingRoute"
+          data={routeGeoJSON}
+          destinationCoordinate={
+            targetLat !== null && targetLng !== null ? [targetLng, targetLat] : null
+          }
+        />
 
         <RouteHazardLayer hazards={routeHazards} />
 

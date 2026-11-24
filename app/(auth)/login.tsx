@@ -3,22 +3,25 @@ import FormInput from "@/components/common/FormInput";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import TextLink from "@/components/common/TextLink";
 import { saveTokens } from "@/helpers/secureStore";
+import { sosQueryKeys } from "@/hooks/queries/useSOSQueries";
 import { loginAccount } from "@/services/auth.service";
+import { handleAuthLoginSOSSync } from "@/services/sos-sync.service";
 import type { AppDispatch } from "@/store";
 import { login, setProfile } from "@/store/authSlice";
 import type { LoginFormValues } from "@/types/auth";
 import { getMyProfile } from "@/services/user.service";
 import { loginSchema } from "@/validations/registerValidation";
 import { yupResolver } from "@hookform/resolvers/yup";
+import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useForm } from "react-hook-form";
 import { Text, View } from "react-native";
 import Toast from "react-native-toast-message";
 import { useDispatch } from "react-redux";
-import { ApiError } from "@/services/api";
 
 export default function LoginScreen() {
   const dispatch = useDispatch<AppDispatch>();
+  const queryClient = useQueryClient();
 
   const {
     control,
@@ -41,6 +44,10 @@ export default function LoginScreen() {
 
       await saveTokens(response.data.accessToken, response.data.refreshToken);
       dispatch(login(response.data.userInfoResponse));
+
+      await handleAuthLoginSOSSync();
+      queryClient.invalidateQueries({ queryKey: sosQueryKeys.all });
+      queryClient.invalidateQueries({ queryKey: sosQueryKeys.activeSynced });
 
       try {
         const profileRes = await getMyProfile();

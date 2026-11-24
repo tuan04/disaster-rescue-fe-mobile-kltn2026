@@ -1,3 +1,4 @@
+import type { MyServerSOSItem } from "@/types/sos";
 import { getDatabaseAsync } from "./connection";
 
 export type SOSSyncStatus = "PENDING" | "SYNCING" | "SYNCED" | "FAILED";
@@ -355,5 +356,111 @@ export async function getActiveSyncedSOSRequests(): Promise<MySOSRequestEntity[]
        AND rescue_status IN ('PENDING', 'ACCEPTED')
      ORDER BY created_at DESC`,
   );
+}
+
+export function normalizeServerRescueStatus(
+  rawStatus?: string | null,
+): SOSRescueStatus {
+  const upper = rawStatus?.toUpperCase();
+  if (
+    upper === "PENDING" ||
+    upper === "ACCEPTED" ||
+    upper === "COMPLETED" ||
+    upper === "SAFE" ||
+    upper === "HIDDEN"
+  ) {
+    return upper;
+  }
+  return "PENDING";
+}
+
+/**
+ * Cập nhật hàng loạt trạng thái cứu hộ từ server theo server_id trong 1 transaction SQLite
+ */
+export async function batchUpdateSOSRescueStatuses(
+  statusMap: Record<string, string>,
+): Promise<number> {
+  const entries = Object.entries(statusMap);
+  if (entries.length === 0) return 0;
+
+  const db = await getDatabaseAsync();
+  const now = Date.now();
+  let updatedCount = 0;
+
+  await db.withTransactionAsync(async () => {
+    for (const [serverId, rawStatus] of entries) {
+      const normalized = normalizeServerRescueStatus(rawStatus);
+      const res = await db.runAsync(
+        `UPDATE my_sos_requests
+         SET rescue_status = ?, updated_at = ?
+         WHERE server_id = ? AND rescue_status <> ?`,
+        [normalized, now, serverId, normalized],
+      );
+      updatedCount += res.changes;
+    }
+  });
+
+  return updatedCount;
+}
+
+/**
+ * Đồng bộ danh sách yêu cầu SOS của tài khoản đã đăng nhập từ server xuống SQLite
+ * (giữ lại các bản ghi offline chưa sync để tránh mất dữ liệu vừa gửi lúc mất mạng)
+ */
+export async function replaceSyncedSOSRequestsFromServer(
+  items: MyServerSOSItem[],
+): Promise<void> {
+  const db = await getDatabaseAsync();
+  const now = Date.now();
+
+  await db.withTransactionAsync(async () => {
+    const existingRows = await db.getAllAsync<{
+      local_id: string;
+      server_id: string;
+      request_type: SOSRequestType;
+      sync_status: SOSSyncStatus;
+    }>(
+      "SELECT local_id, server_id, request_type, sync_status FROM my_sos_requests WHERE server_id IS NOT NULL",
+    );
+    const existingMap = new Map(existingRows.map((row) => [row.server_id, row]));
+
+    await db.runAsync("DELETE FROM my_sos_requests WHERE sync_status = 'SYNCED'");
+
+    for (const item of items) {
+      if (!item.id) continue;
+      const existing = existingMap.get(item.id);
+      if (existing && existing.sync_status !== "SYNCED") {
+        continue;
+      }
+
+      const parsedCreatedAt = item.createdAt ? Date.parse(item.createdAt) : NaN;
+      const createdAt = Number.isFinite(parsedCreatedAt) ? parsedCreatedAt : now;
+      const parsedModifiedAt = item.modifiedAt ? Date.parse(item.modifiedAt) : NaN;
+      const updatedAt = Number.isFinite(parsedModifiedAt) ? parsedModifiedAt : createdAt;
+
+      await db.runAsync(
+        `INSERT INTO my_sos_requests (
+          local_id, server_id, request_type, reporter_phone, content,
+          latitude, longitude, address, sync_status,
+          rescue_status, retry_count, error_message,
+          created_at, synced_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'SYNCED', ?, 0, NULL, ?, ?, ?)`,
+        [
+          existing?.local_id ?? `sos_srv_${item.id}`,
+          item.id,
+          existing?.request_type ?? "SELF",
+          (item.reporterPhone ?? "").trim(),
+          (item.content ?? "").trim(),
+          typeof item.latitude === "number" ? item.latitude : 0,
+          typeof item.longitude === "number" ? item.longitude : 0,
+          item.address ?? null,
+          normalizeServerRescueStatus(item.status),
+          createdAt,
+          now,
+          updatedAt,
+        ],
+      );
+    }
+  });
 }
 
