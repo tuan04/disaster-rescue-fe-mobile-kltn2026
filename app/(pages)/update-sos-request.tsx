@@ -2,9 +2,13 @@ import Button from "@/components/common/Button";
 import FormInput from "@/components/common/FormInput";
 import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
+import Section from "@/components/common/Section";
 import ReliefSupplySelector from "@/components/sos/ReliefSupplySelector";
-import { useAppTheme } from "@/constants/theme";
 import { useConfirmSOSSafeMutation, useUpdateSOSMutation } from "@/hooks/queries";
+import {
+  updateSOSSchema,
+  type UpdateSOSFormValues,
+} from "@/validations/sosValidation";
 import { useNetInfo } from "@react-native-community/netinfo";
 import { Ionicons } from "@expo/vector-icons";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -19,32 +23,10 @@ import {
   View,
 } from "react-native";
 import Toast from "react-native-toast-message";
-import * as yup from "yup";
-
-// ─── Types & Validation ──────────────────────────────────────────────────────
-
-const VIETNAM_PHONE_REGEX = /^(0[3|5|7|8|9])[0-9]{8}$/;
-
-const updateSOSSchema = yup.object({
-  reporterPhone: yup
-    .string()
-    .required("Vui lòng nhập số điện thoại liên hệ")
-    .matches(
-      VIETNAM_PHONE_REGEX,
-      "Số điện thoại không hợp lệ (gồm 10 số, đầu số 03, 05, 07, 08, 09)",
-    ),
-  content: yup
-    .string()
-    .default("")
-    .max(1000, "Mô tả tình trạng tối đa 1000 ký tự"),
-});
-
-type UpdateSOSFormValues = yup.InferType<typeof updateSOSSchema>;
 
 // ─── Screen ──────────────────────────────────────────────────────────────────
 
 export default function UpdateSOSRequestScreen() {
-  const theme = useAppTheme();
   const updateMutation = useUpdateSOSMutation();
   const { mutateAsync: confirmSafe, isPending: isMarkingSafe } = useConfirmSOSSafeMutation();
   const { isConnected, isInternetReachable } = useNetInfo();
@@ -216,129 +198,126 @@ export default function UpdateSOSRequestScreen() {
     >
       <ScreenContainer
         scrollable
+        noPaddingHorizontal
+        style={{ paddingTop: 0 }}
         header={
           <Header
-            className="mb-2"
             title="Cập nhật yêu cầu cứu hộ"
-            subtitle="Chỉnh sửa thông tin để đội cứu hộ hỗ trợ tốt hơn"
             onBackPress={() => router.back()}
           />
         }
       >
-
-        {/* ── Trạng thái hiện tại ── */}
-        {!canConfirmSafe && (
-          <View className="mb-4 flex-row items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60">
-            <Ionicons
-              name="checkmark-circle"
-              size={18}
-              color="#059669"
-            />
-            <Text className="flex-1 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-              Yêu cầu này đã được đánh dấu an toàn.
-            </Text>
-          </View>
-        )}
-
-        {/* ── Báo an toàn ── */}
-        {canConfirmSafe && (
-          <View className="mb-5 p-3.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40">
-            <View className="flex-row items-start gap-2.5 mb-3">
-              <Ionicons
-                name="shield-checkmark"
-                size={18}
-                color="#059669"
-                style={{ marginTop: 1 }}
-              />
-              <View className="flex-1">
-                <Text className="text-sm font-bold text-emerald-800 dark:text-emerald-200 mb-0.5">
-                  Bạn đã an toàn?
-                </Text>
-                <Text className="text-xs leading-4 text-emerald-700 dark:text-emerald-300">
-                  {isOffline
-                    ? "Bạn đang ngoại tuyến. Hãy kết nối Internet để báo an toàn."
-                    : "Xác nhận để thông báo cho đội cứu hộ và kết thúc yêu cầu."}
+        <View style={{ gap: 4 }}>
+          {/* ── Trạng thái hiện tại / Báo an toàn ── */}
+          {!canConfirmSafe ? (
+            <Section title="Trạng thái yêu cầu">
+              <View className="flex-row items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60">
+                <Ionicons
+                  name="checkmark-circle"
+                  size={18}
+                  color="#059669"
+                />
+                <Text className="flex-1 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
+                  Yêu cầu này đã được đánh dấu an toàn.
                 </Text>
               </View>
-            </View>
-            <Button
-              title={isMarkingSafe ? "Đang xử lý..." : "TÔI ĐÃ AN TOÀN"}
-              variant="outline"
-              loading={isMarkingSafe}
-              disabled={isLoading || isOffline}
-              onPress={handleMarkSafe}
-              className="border-emerald-500 dark:border-emerald-600"
-            />
-          </View>
-        )}
-
-        {/* ── Divider ── */}
-        {!isSafeAlready && (
-          <View className="flex-row items-center gap-3 mb-4">
-            <View className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
-            <Text className="text-xs text-textMuted font-medium">
-              hoặc cập nhật thông tin
-            </Text>
-            <View className="flex-1 h-px bg-gray-200 dark:bg-gray-700" />
-          </View>
-        )}
-
-        {/* ── Số điện thoại ── */}
-        <FormInput
-          control={control}
-          name="reporterPhone"
-          label="Số điện thoại liên hệ"
-          icon="phone"
-          keyboardType="phone-pad"
-          maxLength={11}
-          editable={!isLoading && !isSafeAlready}
-          error={errors.reporterPhone?.message}
-        />
-
-        {/* ── Nhu yếu phẩm ── */}
-        {!isSafeAlready && (
-          <ReliefSupplySelector
-            selectedSupplies={selectedSupplies}
-            onToggleSupply={toggleSupply}
-            onClearAll={handleClearAllSupplies}
-          />
-        )}
-
-        {/* ── Mô tả tình trạng ── */}
-        <FormInput
-          control={control}
-          name="content"
-          label="Mô tả tình trạng cụ thể"
-          labelClassName="font-bold text-text"
-          placeholder="Ví dụ: Số người bị nạn, nước ngập sâu bao nhiêu mét, có người già, trẻ nhỏ hoặc người bị thương..."
-          multiline
-          numberOfLines={3}
-          maxLength={1000}
-          showCharCount
-          wrapperClassName="mt-1 mb-4"
-          editable={!isLoading && !isSafeAlready}
-          error={errors.content?.message}
-        />
-
-        {/* ── Nút hành động ── */}
-        <View className="flex-row gap-3 pb-2">
-          <Button
-            title="Hủy"
-            variant="outline"
-            disabled={isLoading}
-            onPress={() => router.back()}
-            className="flex-1"
-          />
-          {!isSafeAlready && (
-            <Button
-              title={isSaving ? "Đang lưu..." : "LƯU THAY ĐỔI"}
-              variant="primary"
-              loading={isSaving}
-              disabled={isLoading}
-              onPress={handleSubmit(onSubmit)}
-              className="flex-[2]"
-            />
+            </Section>
+          ) : (
+            <Section>
+              <View className="p-3.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40">
+                <View className="flex-row items-start gap-2.5 mb-3">
+                  <Ionicons
+                    name="shield-checkmark"
+                    size={18}
+                    color="#059669"
+                    style={{ marginTop: 1 }}
+                  />
+                  <View className="flex-1">
+                    <Text className="text-sm font-bold text-emerald-800 dark:text-emerald-200 mb-0.5">
+                      Bạn đã an toàn?
+                    </Text>
+                    <Text className="text-xs leading-4 text-emerald-700 dark:text-emerald-300">
+                      {isOffline
+                        ? "Bạn đang ngoại tuyến. Hãy kết nối Internet để báo an toàn."
+                        : "Xác nhận để thông báo cho đội cứu hộ và kết thúc yêu cầu."}
+                    </Text>
+                  </View>
+                </View>
+                <Button
+                  title={isMarkingSafe ? "Đang xử lý..." : "TÔI ĐÃ AN TOÀN"}
+                  variant="outline"
+                  loading={isMarkingSafe}
+                  disabled={isLoading || isOffline}
+                  onPress={handleMarkSafe}
+                  className="border-emerald-500 dark:border-emerald-600"
+                />
+              </View>
+            </Section>
           )}
+
+          {/* ── Số điện thoại ── */}
+          <Section headerClassName="mb-0" title="Số điện thoại liên hệ">
+            <FormInput
+              control={control}
+              name="reporterPhone"
+              icon="phone"
+              keyboardType="phone-pad"
+              maxLength={11}
+              editable={!isLoading && !isSafeAlready}
+              error={errors.reporterPhone?.message}
+            />
+          </Section>
+
+          {/* ── Nhu yếu phẩm ── */}
+          {!isSafeAlready && (
+            <Section>
+              <ReliefSupplySelector
+                selectedSupplies={selectedSupplies}
+                onToggleSupply={toggleSupply}
+                onClearAll={handleClearAllSupplies}
+              />
+            </Section>
+          )}
+
+          {/* ── Mô tả tình trạng ── */}
+          <Section title="Mô tả tình trạng">
+            <FormInput
+              control={control}
+              name="content"
+              labelClassName="font-bold text-text"
+              placeholder="Ví dụ: Số người bị nạn, nước ngập sâu bao nhiêu mét, có người già, trẻ nhỏ hoặc người bị thương..."
+              multiline
+              numberOfLines={3}
+              maxLength={1000}
+              showCharCount
+              wrapperClassName="mb-1"
+              editable={!isLoading && !isSafeAlready}
+              error={errors.content?.message}
+            />
+          </Section>
+
+          {/* ── Nút hành động ── */}
+          <Section className="pb-4">
+            <View className="flex-row gap-3">
+              <Button
+                title="Hủy"
+                variant="outline"
+                disabled={isLoading}
+                onPress={() => router.back()}
+                className="flex-1"
+              />
+              {!isSafeAlready && (
+                <Button
+                  title={isSaving ? "Đang lưu..." : "LƯU THAY ĐỔI"}
+                  variant="primary"
+                  loading={isSaving}
+                  disabled={isLoading}
+                  onPress={handleSubmit(onSubmit)}
+                  className="flex-[2]"
+                />
+              )}
+            </View>
+          </Section>
         </View>
       </ScreenContainer>
     </KeyboardAvoidingView>

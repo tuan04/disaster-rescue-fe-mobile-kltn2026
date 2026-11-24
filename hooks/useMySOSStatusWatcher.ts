@@ -59,8 +59,6 @@ export function useMySOSStatusWatcher() {
           const prevRawStatus = lastHandledRawStatusRef.current.get(serverId);
           if (prevRawStatus === rawStatus) return;
 
-          lastHandledRawStatusRef.current.set(serverId, rawStatus);
-
           // Nghiệp vụ: Nếu nhận CANCELED/CANCELLED -> Trở về PENDING để chờ đội khác cứu
           const isCancelEvent =
             rawStatus === "CANCELED" || rawStatus === "CANCELLED";
@@ -68,11 +66,13 @@ export function useMySOSStatusWatcher() {
             ? "PENDING"
             : (rawStatus as SOSRescueStatus);
 
-          // Cập nhật ngay vào SQLite local
+          // Cập nhật ngay vào SQLite local; chỉ đánh dấu đã xử lý khi ghi DB thành công
           try {
             await updateSOSRescueStatusByServerId(serverId, dbStatus);
+            lastHandledRawStatusRef.current.set(serverId, rawStatus);
           } catch (err) {
             console.error(`[Global SOS Watcher] Failed to update SQLite:`, err);
+            return;
           }
 
           // Phản hồi rung

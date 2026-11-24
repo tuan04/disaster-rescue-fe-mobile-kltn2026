@@ -8,13 +8,16 @@ import SettingItem from "@/components/settings/SettingItem";
 import UpgradeRescuerModal from "@/components/settings/UpgradeRescuerModal";
 import { ColorTokens, Spacing, useTheme } from "@/constants/theme";
 import { clearTokens, getAccessToken, getRefreshToken } from "@/helpers/secureStore";
+import { sosQueryKeys } from "@/hooks/queries/useSOSQueries";
 import { useMyProfileQuery } from "@/hooks/queries/useUserQueries";
 import { logoutAccount } from "@/services/auth.service";
+import { handleAuthLogoutSOSCleanup } from "@/services/sos-sync.service";
 import type { RootState } from "@/store";
 import { logout } from "@/store/authSlice";
 import { setTheme } from "@/store/themeSlice";
 import { Ionicons } from "@expo/vector-icons";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
+import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
@@ -28,6 +31,7 @@ import { useDispatch, useSelector } from "react-redux";
 export default function Setting() {
   const theme = useTheme();
   const dispatch = useDispatch();
+  const queryClient = useQueryClient();
 
   const user = useSelector((state: RootState) => state.auth.user);
   const isAuthenticated = useSelector(
@@ -69,6 +73,9 @@ export default function Setting() {
 
       if (response.success) {
         await clearTokens();
+        await handleAuthLogoutSOSCleanup();
+        queryClient.invalidateQueries({ queryKey: sosQueryKeys.all });
+        queryClient.invalidateQueries({ queryKey: sosQueryKeys.activeSynced });
         dispatch(logout());
         router.replace("/");
       }

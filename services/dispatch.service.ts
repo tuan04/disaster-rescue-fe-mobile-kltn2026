@@ -1,12 +1,13 @@
 import type {
   GoongGeocodeResult,
   GoongPrediction,
+  MyServerSOSItem,
   SOSRequestPayload,
   SOSResponse,
   UpdateSOSRequest,
 } from "@/types/sos";
 import axios from "axios";
-import { post, put } from "./api";
+import { get, post, put } from "./api";
 import { ApiResponse } from "@/types/response";
 import * as Location from "expo-location";
 
@@ -39,6 +40,26 @@ export const updateSOSRequest = async (
   payload: UpdateSOSRequest,
 ): Promise<ApiResponse<SOSResponse>> => {
   return await put<SOSResponse>("/sos-requests", payload);
+};
+
+/**
+ * Lấy trạng thái hàng loạt cho các yêu cầu SOS theo danh sách server ID
+ * Endpoint: POST /api/v1/sos-requests/statuses
+ */
+export const getSOSStatusesBatch = async (
+  ids: string[],
+): Promise<ApiResponse<Record<string, string>>> => {
+  return await post<Record<string, string>>("/sos-requests/statuses", ids);
+};
+
+/**
+ * Lấy toàn bộ danh sách yêu cầu cứu hộ của tài khoản đang đăng nhập
+ * Endpoint: GET /api/v1/sos-requests/my
+ */
+export const getMyServerSOSRequests = async (): Promise<
+  ApiResponse<MyServerSOSItem[]>
+> => {
+  return await get<MyServerSOSItem[]>("/sos-requests/my");
 };
 
 /**

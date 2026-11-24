@@ -6,8 +6,10 @@ import {
     type SOSSyncStatus,
 } from "@/database/sos-request.repository";
 import { formatDateTime } from "@/helpers/date";
-import { useMySOSRequestsQuery } from "@/hooks/queries";
+import { sosQueryKeys, useMySOSRequestsQuery } from "@/hooks/queries";
+import { syncSOSFromServer } from "@/services/sos-sync.service";
 import { Ionicons } from "@expo/vector-icons";
+import { useQueryClient } from "@tanstack/react-query";
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useState } from "react";
 import {
@@ -64,7 +66,7 @@ const SOSRequestCard = React.memo(function SOSRequestCard({ item, onEditPress }:
     const [isExpanded, setIsExpanded] = useState(false);
 
     return (
-        <View className="border-gray-200 bg-surface p-4 dark:border-gray-700 border-t border-b">
+        <View className="bg-surface p-4">
             {/* Row 1: Icon loại + Địa chỉ + Icon sync */}
             <View className="flex-row items-center justify-between">
                 <View className="flex-1 flex-row items-center pr-3">
@@ -91,7 +93,7 @@ const SOSRequestCard = React.memo(function SOSRequestCard({ item, onEditPress }:
                                     : "text-blue-600 dark:text-blue-400"
                                 }`}
                         >
-                            {item.request_type === "SELF" ? "Cứu bản thân" : "Hỗ trợ người khác"}
+                            {item.request_type === "SELF" ? "Tự yêu cầu" : "Hỗ trợ người khác"}
                         </Text>
                     </View>
                 </View>
@@ -216,12 +218,19 @@ const SOSRequestCard = React.memo(function SOSRequestCard({ item, onEditPress }:
 // ─── Screen ──────────────────────────────────────────────────────────────────
 
 export default function MySOSRequestsScreen() {
+    const queryClient = useQueryClient();
     const {
         data: requests = [],
         isLoading,
         refetch,
         isRefetching,
     } = useMySOSRequestsQuery();
+
+    const syncAndRefresh = useCallback(async () => {
+        await syncSOSFromServer();
+        await refetch();
+        queryClient.invalidateQueries({ queryKey: sosQueryKeys.activeSynced });
+    }, [queryClient, refetch]);
 
     // Điều hướng sang trang update (full-page) khi bấm nút chỉnh sửa
     const handleEditPress = useCallback((item: MySOSRequestEntity) => {
@@ -243,13 +252,13 @@ export default function MySOSRequestsScreen() {
 
     useFocusEffect(
         useCallback(() => {
-            refetch();
-        }, [refetch]),
+            syncAndRefresh();
+        }, [syncAndRefresh]),
     );
 
     const handleRefresh = useCallback(async () => {
-        await refetch();
-    }, [refetch]);
+        await syncAndRefresh();
+    }, [syncAndRefresh]);
 
     const renderItem = useCallback(
         ({ item }: { item: MySOSRequestEntity }) => (
@@ -288,7 +297,7 @@ export default function MySOSRequestsScreen() {
     return (
         <ScreenContainer
             scrollable={false}
-            style={{ paddingHorizontal: 0, paddingBottom: 0, paddingTop: 0 }}
+            noPaddingHorizontal
             header={
                 <Header
                     title="Yêu cầu cứu hộ của tôi"
@@ -306,12 +315,7 @@ export default function MySOSRequestsScreen() {
                     data={requests}
                     keyExtractor={(item) => item.local_id}
                     renderItem={renderItem}
-                    contentContainerStyle={{
-                        paddingHorizontal: 16,
-                        paddingTop: 14,
-                        paddingBottom: 28,
-                        flexGrow: 1,
-                    }}
+                    contentContainerClassName="gap-2"
                     refreshControl={
                         <RefreshControl
                             refreshing={isRefetching}

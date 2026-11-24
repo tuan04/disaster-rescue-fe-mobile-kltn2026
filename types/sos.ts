@@ -23,6 +23,23 @@ export interface SOSResponse {
   updatedAt?: string;
 }
 
+export interface MyServerSOSItem {
+  id: string;
+  code?: string | null;
+  reporterId?: string | null;
+  reporterPhone?: string | null;
+  content?: string | null;
+  emergencyLevel?: string | null;
+  status?: string | null;
+  source?: string | null;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  createdAt?: string | null;
+  modifiedAt?: string | null;
+  completeAt?: string | null;
+}
+
 export interface SOSFormValues {
   reporterPhone: string;
   content: string;
