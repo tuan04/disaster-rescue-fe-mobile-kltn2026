@@ -238,13 +238,9 @@ export async function submitSOSUpdate(
       content: input.content,
       syncStatus: "PENDING",
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("SOS Update Local Record Error:", err);
-    return {
-      success: false,
-      mode: "OFFLINE",
-      error: err?.message || "Không thể lưu cập nhật vào bộ nhớ máy",
-    };
+    throw new SOSLocalSaveError(err);
   }
 
   const isOnline = await checkIsOnline();

@@ -69,12 +69,15 @@ export function useUpdateSOSMutation() {
   const queryClient = useQueryClient();
 
   return useMutation<SubmitSOSUpdateResult, Error, UpdateSOSInput>({
+    networkMode: "always",
+    retry: false,
     mutationFn: async (input: UpdateSOSInput) => {
       return await submitSOSUpdate(input);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: sosQueryKeys.all });
       queryClient.invalidateQueries({ queryKey: sosQueryKeys.activeSynced });
+      queryClient.invalidateQueries({ queryKey: ["mapPoints"] });
     },
   });
 }
