@@ -111,6 +111,15 @@ export default function UpdateSOSRequestScreen() {
       .filter(Boolean)
       .join("\n\n");
 
+    if (finalContent.length > 1000) {
+      Toast.show({
+        type: "error",
+        text1: "Nội dung quá dài",
+        text2: "Mô tả và danh sách nhu yếu phẩm phải có tổng độ dài tối đa 1000 ký tự.",
+      });
+      return;
+    }
+
     setIsSaving(true);
     try {
       const result = await updateMutation.mutateAsync({
@@ -131,17 +140,18 @@ export default function UpdateSOSRequestScreen() {
         Toast.show({
           type: "info",
           text1: "Đã lưu vào bộ nhớ máy",
-          text2:
-            "Không có kết nối mạng. Yêu cầu cập nhật đã được lưu an toàn trên máy và sẽ tự động gửi lên hệ thống khi có mạng.",
+          text2: result.mode === "OFFLINE_FALLBACK"
+            ? "Máy chủ chưa nhận được cập nhật. Dữ liệu đã lưu trên máy và sẽ được thử đồng bộ lại."
+            : "Cập nhật đã được lưu trên máy và đang chờ đồng bộ lên hệ thống.",
           visibilityTime: 5000,
         });
       }
       router.back();
-    } catch (error: any) {
+    } catch (error: unknown) {
       Toast.show({
         type: "error",
         text1: "Cập nhật thất bại",
-        text2: error?.message ?? "Đã xảy ra lỗi, vui lòng thử lại.",
+        text2: error instanceof Error ? error.message : "Đã xảy ra lỗi, vui lòng thử lại.",
       });
     } finally {
       setIsSaving(false);

@@ -6,7 +6,6 @@ import { handleTeamSocketNotification } from "@/hooks/handlers/teamNotificationH
 import { useQueryClient } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
 import { useEffect } from "react";
-import { Alert } from "react-native";
 import Toast from "react-native-toast-message";
 import { useDispatch, useSelector } from "react-redux";
 
@@ -61,9 +60,6 @@ export function useNotificationSocket() {
       // 1. Chuyển giao xử lý các sự kiện chuyên biệt của Đội cứu hộ
       handleTeamSocketNotification(message, queryClient);
 
-      // 2. Cập nhật vào danh sách thông báo chung
-      dispatch(addNotification(message));
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
     };
 
     const unsubs: (() => void)[] = [];

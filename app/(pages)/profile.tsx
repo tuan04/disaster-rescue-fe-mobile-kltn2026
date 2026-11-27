@@ -325,7 +325,7 @@ export default function ProfileScreen() {
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={handlePickFromLibrary}
-                className="w-24 h-24 rounded-full overflow-hidden border-2 border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 items-center justify-center shadow-sm"
+                className="w-24 h-24 rounded-full overflow-hidden border-2 border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 items-center justify-center"
               >
                 {avatarPreviewUri ? (
                   <Image
@@ -347,7 +347,7 @@ export default function ProfileScreen() {
               <TouchableOpacity
                 activeOpacity={0.8}
                 onPress={handlePickFromLibrary}
-                className="absolute bottom-0 right-0 w-8 h-8 rounded-full items-center justify-center border-2 border-white dark:border-slate-900 shadow-md"
+                className="absolute bottom-0 right-0 w-8 h-8 rounded-full items-center justify-center border-2 border-white dark:border-slate-900"
                 style={{ backgroundColor: theme.colors.primary }}
               >
                 <Ionicons name="camera" size={15} color="#ffffff" />
