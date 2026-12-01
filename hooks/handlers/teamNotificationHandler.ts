@@ -1,14 +1,27 @@
 import { teamQueryKeys } from "@/hooks/queries/useRescueTeamQueries";
+import type { NotificationSocketMessage } from "@/types/notification";
 import type { QueryClient } from "@tanstack/react-query";
 import Toast from "react-native-toast-message";
 
 export function handleTeamSocketNotification(
-  message: any,
+  message: NotificationSocketMessage,
   queryClient: QueryClient,
 ) {
   if (!message?.type) return;
 
   switch (message.type) {
+    case "RESCUE_ASSIGNED":
+    case "RESCUE_ACCEPTED":
+    case "RESCUE_REJECTED":
+      // Toast và danh sách thông báo được cập nhật ở useNotificationSocket.
+      // Các màn hình nhiệm vụ dùng nhiều query key riêng biệt.
+      void queryClient.invalidateQueries({ queryKey: ["pendingAssignments"] });
+      void queryClient.invalidateQueries({ queryKey: ["activeMissionByTeam"] });
+      void queryClient.invalidateQueries({ queryKey: ["activeAssignmentByRequest"] });
+      void queryClient.invalidateQueries({ queryKey: ["assignments"] });
+      void queryClient.invalidateQueries({ queryKey: teamQueryKeys.myActiveTeam });
+      break;
+
     case "TEAM_APPROVED":
       Toast.show({
         type: "success",

@@ -1,6 +1,12 @@
-import type { AssignmentRes } from "../types/assignment";
+import type {
+  AssignmentRes,
+  AssignmentStatus,
+  AssignmentTrack,
+  TeamAssignmentHistoryItem,
+  TeamRescueStatistics,
+} from "../types/assignment";
 import type { MapPointDetailRes } from "../types/map";
-import type { ApiResponse } from "../types/response";
+import type { ApiResponse, PageResponse } from "../types/response";
 import { get, post } from "./api";
 
 export const acceptRescueRequest = async (
@@ -83,5 +89,37 @@ export const rejectAssignedRescue = async (
       params: reason ? { reason } : undefined,
     },
   );
+};
+
+export const getTeamStatistics = async (
+  teamId: string,
+): Promise<ApiResponse<TeamRescueStatistics>> => {
+  return await get<TeamRescueStatistics>(`/assignments/teams/${teamId}/statistics`);
+};
+
+export const getTeamAssignmentHistory = async (
+  teamId: string,
+  params?: {
+    status?: AssignmentStatus;
+    page?: number;
+    size?: number;
+  },
+): Promise<ApiResponse<PageResponse<TeamAssignmentHistoryItem>>> => {
+  return await get<PageResponse<TeamAssignmentHistoryItem>>(
+    `/assignments/teams/${teamId}/history`,
+    {
+      params: {
+        ...(params?.status ? { status: params.status } : {}),
+        page: params?.page ?? 0,
+        size: params?.size ?? 10,
+      },
+    },
+  );
+};
+
+export const getAssignmentTrack = async (
+  assignmentId: string,
+): Promise<ApiResponse<AssignmentTrack>> => {
+  return await get<AssignmentTrack>(`/assignments/${assignmentId}/track`);
 };
 

@@ -8,8 +8,18 @@ import {
   completeAssignment,
   getActiveAssignmentByRequestId,
   getActiveMission,
+  getAssignmentTrack,
+  getTeamAssignmentHistory,
+  getTeamStatistics,
 } from "@/services/assignment.service";
-import type { AssignmentRes } from "@/types/assignment";
+import type {
+  AssignmentRes,
+  AssignmentStatus,
+  AssignmentTrack,
+  TeamAssignmentHistoryItem,
+  TeamRescueStatistics,
+} from "@/types/assignment";
+import type { PageResponse } from "@/types/response";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 export const assignmentQueryKeys = {
@@ -19,6 +29,16 @@ export const assignmentQueryKeys = {
   activeByTeam: (teamId?: string | null) =>
     ["activeMissionByTeam", teamId] as const,
   localActive: ["activeMission"] as const,
+  teamStatistics: (teamId?: string | null) =>
+    ["assignments", "teamStatistics", teamId] as const,
+  teamHistory: (
+    teamId?: string | null,
+    status?: AssignmentStatus | null,
+    page = 0,
+    size = 10,
+  ) => ["assignments", "teamHistory", teamId, status ?? "ALL", page, size] as const,
+  track: (assignmentId?: string | null) =>
+    ["assignments", "track", assignmentId] as const,
 };
 
 export interface UseActiveAssignmentOptions {
@@ -69,6 +89,58 @@ export function useLocalActiveMissionQuery(options?: { enabled?: boolean }) {
     queryFn: getLocalActiveMission,
     staleTime: 1000 * 60,
     enabled: options?.enabled ?? true,
+  });
+}
+
+export function useTeamStatisticsQuery(
+  teamId?: string | null,
+  options?: { enabled?: boolean },
+) {
+  return useQuery<TeamRescueStatistics>({
+    queryKey: assignmentQueryKeys.teamStatistics(teamId),
+    queryFn: async () => {
+      const res = await getTeamStatistics(teamId!);
+      return res.data;
+    },
+    enabled: Boolean(teamId) && (options?.enabled ?? true),
+    staleTime: 1000 * 30,
+  });
+}
+
+export function useTeamAssignmentHistoryQuery(
+  teamId?: string | null,
+  params?: { status?: AssignmentStatus; page?: number; size?: number },
+  options?: { enabled?: boolean },
+) {
+  const page = params?.page ?? 0;
+  const size = params?.size ?? 10;
+  return useQuery<PageResponse<TeamAssignmentHistoryItem>>({
+    queryKey: assignmentQueryKeys.teamHistory(teamId, params?.status, page, size),
+    queryFn: async () => {
+      const res = await getTeamAssignmentHistory(teamId!, {
+        status: params?.status,
+        page,
+        size,
+      });
+      return res.data;
+    },
+    enabled: Boolean(teamId) && (options?.enabled ?? true),
+    staleTime: 1000 * 30,
+  });
+}
+
+export function useAssignmentTrackQuery(
+  assignmentId?: string | null,
+  options?: { enabled?: boolean },
+) {
+  return useQuery<AssignmentTrack>({
+    queryKey: assignmentQueryKeys.track(assignmentId),
+    queryFn: async () => {
+      const res = await getAssignmentTrack(assignmentId!);
+      return res.data;
+    },
+    enabled: Boolean(assignmentId) && (options?.enabled ?? true),
+    staleTime: 1000 * 60 * 5,
   });
 }
 
