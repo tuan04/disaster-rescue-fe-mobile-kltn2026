@@ -1,4 +1,6 @@
 import { teamQueryKeys } from "@/hooks/queries/useRescueTeamQueries";
+import { userQueryKeys } from "@/hooks/queries/useUserQueries";
+import { refreshSessionTokens } from "@/services/api";
 import type { NotificationSocketMessage } from "@/types/notification";
 import type { QueryClient } from "@tanstack/react-query";
 import Toast from "react-native-toast-message";
@@ -29,7 +31,9 @@ export function handleTeamSocketNotification(
         text2: message?.content || "Đội cứu hộ của bạn đã được duyệt và sẵn sàng hoạt động.",
       });
       queryClient.invalidateQueries({ queryKey: teamQueryKeys.myActiveTeam });
+      queryClient.invalidateQueries({ queryKey: userQueryKeys.profile });
       queryClient.invalidateQueries({ queryKey: ["rescueTeam", "activeList"] });
+      void refreshSessionTokens();
       break;
 
     case "TEAM_REJECTED":
@@ -118,8 +122,10 @@ export function handleTeamSocketNotification(
         text2: message?.content,
       });
       queryClient.invalidateQueries({ queryKey: teamQueryKeys.myActiveTeam });
+      queryClient.invalidateQueries({ queryKey: userQueryKeys.profile });
       queryClient.invalidateQueries({ queryKey: ["rescueTeam", "members"] });
       queryClient.invalidateQueries({ queryKey: ["rescueTeam", "activeList"] });
+      void refreshSessionTokens();
       break;
 
     case "TEAM_DISBANDED":
@@ -129,8 +135,10 @@ export function handleTeamSocketNotification(
         text2: message?.content,
       });
       queryClient.invalidateQueries({ queryKey: teamQueryKeys.myActiveTeam });
+      queryClient.invalidateQueries({ queryKey: userQueryKeys.profile });
       queryClient.invalidateQueries({ queryKey: ["rescueTeam", "members"] });
       queryClient.invalidateQueries({ queryKey: ["rescueTeam", "activeList"] });
+      void refreshSessionTokens();
       break;
 
     default:

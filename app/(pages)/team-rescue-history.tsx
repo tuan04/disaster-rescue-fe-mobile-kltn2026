@@ -1,12 +1,13 @@
-import Badge from "@/components/common/Badge";
 import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import Section from "@/components/common/Section";
 import RoutePolyline from "@/components/map/RoutePolyline";
 import TargetPointMarker from "@/components/map/TargetPointMarker";
+import TeamRescueHistoryCard, {
+  formatDateTimeShort,
+} from "@/components/rescue-team/TeamRescueHistoryCard";
 import { MAP_STYLE_URL } from "@/constants/mapConfig";
 import { Spacing, useAppTheme } from "@/constants/theme";
-import { makePhoneCall } from "@/helpers/phone";
 import { formatRouteDistance, getCoordinatesBounds } from "@/helpers/route";
 import {
   useAssignmentTrackQuery,
@@ -14,11 +15,7 @@ import {
   useTeamStatisticsQuery,
 } from "@/hooks/queries/useAssignmentQueries";
 import { useMyActiveTeamQuery } from "@/hooks/queries/useRescueTeamQueries";
-import type {
-  AssignmentStatus,
-  EmergencyLevel,
-  TeamAssignmentHistoryItem,
-} from "@/types/assignment";
+import type { TeamAssignmentHistoryItem } from "@/types/assignment";
 import { Ionicons } from "@expo/vector-icons";
 import {
   Camera,
@@ -48,37 +45,6 @@ const FILTER_OPTIONS: { key: HistoryFilter; label: string }[] = [
   { key: "CANCELED", label: "Đã hủy" },
   { key: "REJECTED", label: "Từ chối" },
 ];
-
-const STATUS_BADGE: Record<
-  AssignmentStatus,
-  { label: string; variant: "success" | "warning" | "danger" | "neutral" }
-> = {
-  COMPLETED: { label: "Hoàn thành", variant: "success" },
-  CANCELED: { label: "Đã hủy", variant: "danger" },
-  REJECTED: { label: "Từ chối", variant: "neutral" },
-  ACCEPTED: { label: "Đang xử lý", variant: "warning" },
-  ASSIGNED: { label: "Chờ tiếp nhận", variant: "neutral" },
-};
-
-const EMERGENCY_BADGE: Record<
-  EmergencyLevel,
-  { label: string; variant: "danger" | "warning" | "neutral" }
-> = {
-  HIGH: { label: "Khẩn cấp cao", variant: "danger" },
-  MEDIUM: { label: "Trung bình", variant: "warning" },
-  LOW: { label: "Thấp", variant: "neutral" },
-};
-
-function formatDateTimeShort(iso?: string | null): string {
-  if (!iso) return "--";
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return "--";
-  const hh = String(parsed.getHours()).padStart(2, "0");
-  const mm = String(parsed.getMinutes()).padStart(2, "0");
-  const dd = String(parsed.getDate()).padStart(2, "0");
-  const mo = String(parsed.getMonth() + 1).padStart(2, "0");
-  return `${hh}:${mm} ${dd}/${mo}`;
-}
 
 export default function TeamRescueHistoryScreen() {
   const theme = useAppTheme();
@@ -289,7 +255,7 @@ export default function TeamRescueHistoryScreen() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 8, paddingBottom: 12 }}
+            contentContainerStyle={{ gap: 8, paddingBottom: 14 }}
           >
             {FILTER_OPTIONS.map((opt) => {
               const active = filter === opt.key;
@@ -305,10 +271,15 @@ export default function TeamRescueHistoryScreen() {
                       ? theme.colors.primary
                       : theme.colors.border,
                   }}
-                  className="rounded-full border px-3.5 py-1.5 active:opacity-80"
+                  className="flex-row items-center justify-center shrink-0 rounded-full border px-3.5 py-1.5 active:opacity-80"
                 >
                   <Text
-                    style={{ color: active ? "#ffffff" : theme.colors.text }}
+                    numberOfLines={1}
+                    textBreakStrategy="simple"
+                    style={{
+                      color: active ? "#ffffff" : theme.colors.text,
+                      includeFontPadding: false,
+                    }}
                     className="text-xs font-semibold"
                   >
                     {opt.label}
@@ -317,6 +288,11 @@ export default function TeamRescueHistoryScreen() {
               );
             })}
           </ScrollView>
+
+          <View
+            style={{ backgroundColor: theme.colors.border }}
+            className="h-[1px] mb-1"
+          />
 
           {isLoadingHistory && items.length === 0 ? (
             <View className="py-10 items-center justify-center">
@@ -340,164 +316,21 @@ export default function TeamRescueHistoryScreen() {
               </Text>
             </View>
           ) : (
-            <View className="gap-3">
-              {items.map((item) => {
-                const statusMeta = STATUS_BADGE[item.status] ?? {
-                  label: item.status,
-                  variant: "neutral" as const,
-                };
-                const emergencyMeta = item.emergencyLevel
-                  ? EMERGENCY_BADGE[item.emergencyLevel]
-                  : null;
-                const timeStart = formatDateTimeShort(
-                  item.respondedAt || item.assignedAt,
-                );
-                const timeEnd = formatDateTimeShort(item.completedAt);
-
-                return (
-                  <View
-                    key={item.assignmentId}
-                    style={{
-                      backgroundColor: theme.colors.background,
-                      borderColor: theme.colors.border,
-                    }}
-                    className="rounded-xl border p-3 gap-2"
-                  >
-                    {/* Header thẻ: Mã SOS + Badges */}
-                    <View className="flex-row items-center justify-between gap-2">
-                      <Text
-                        className="text-xs font-extrabold text-primary flex-shrink"
-                        numberOfLines={1}
-                      >
-                        {item.requestCode ? `#${item.requestCode}` : "Ca cứu hộ"}
-                      </Text>
-                      <View className="flex-row items-center gap-1.5">
-                        {emergencyMeta ? (
-                          <Badge
-                            label={emergencyMeta.label}
-                            variant={emergencyMeta.variant}
-                            size="sm"
-                          />
-                        ) : null}
-                        <Badge
-                          label={statusMeta.label}
-                          variant={statusMeta.variant}
-                          size="sm"
-                        />
-                      </View>
-                    </View>
-
-                    {/* Địa chỉ */}
-                    {item.address ? (
-                      <View className="flex-row items-start gap-1.5">
-                        <Ionicons
-                          name="location-outline"
-                          size={14}
-                          color={theme.colors.primary}
-                          style={{ marginTop: 1 }}
-                        />
-                        <Text
-                          className="text-xs font-semibold text-text flex-1"
-                          numberOfLines={2}
-                        >
-                          {item.address}
-                        </Text>
-                      </View>
-                    ) : null}
-
-                    {/* Nội dung yêu cầu */}
-                    {item.content ? (
-                      <Text
-                        className="text-xs text-text-muted leading-snug"
-                        numberOfLines={2}
-                      >
-                        {item.content}
-                      </Text>
-                    ) : null}
-
-                    {/* Ghi chú xử lý / lý do hủy */}
-                    {item.notes ? (
-                      <Text
-                        className="text-[11px] italic text-text-muted"
-                        numberOfLines={2}
-                      >
-                        Ghi chú: {item.notes}
-                      </Text>
-                    ) : null}
-
-                    {/* Thời gian & Quãng đường */}
+            <View>
+              {items.map((item, idx) => (
+                <React.Fragment key={item.assignmentId}>
+                  {idx > 0 ? (
                     <View
-                      style={{ borderTopColor: theme.colors.border }}
-                      className="border-t pt-2 flex-row items-center justify-between gap-2"
-                    >
-                      <View className="flex-1">
-                        <Text className="text-[11px] text-text-muted">
-                          {item.completedAt
-                            ? `${timeStart} → ${timeEnd}`
-                            : `Tiếp nhận: ${timeStart}`}
-                          {item.durationMinutes != null
-                            ? ` (${item.durationMinutes} phút)`
-                            : ""}
-                        </Text>
-                      </View>
-                      <View className="flex-row items-center gap-1">
-                        <Ionicons
-                          name="navigate-outline"
-                          size={12}
-                          color={theme.colors.secondary}
-                        />
-                        <Text className="text-xs font-bold text-text">
-                          {formatRouteDistance(item.distanceMeters)}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {/* Actions: Gọi điện + Xem hành trình */}
-                    {item.reporterPhone || item.status !== "REJECTED" ? (
-                      <View className="flex-row items-center justify-between pt-0.5">
-                        {item.reporterPhone ? (
-                          <Pressable
-                            onPress={() => makePhoneCall(item.reporterPhone!)}
-                            hitSlop={6}
-                            className="flex-row items-center gap-1 active:opacity-70"
-                          >
-                            <Ionicons
-                              name="call-outline"
-                              size={13}
-                              color={theme.colors.secondary}
-                            />
-                            <Text className="text-xs font-semibold text-secondary">
-                              {item.reporterPhone}
-                            </Text>
-                          </Pressable>
-                        ) : (
-                          <View />
-                        )}
-
-                        {item.status !== "REJECTED" ? (
-                          <Pressable
-                            onPress={() => setSelectedItem(item)}
-                            style={{
-                              backgroundColor: `${theme.colors.primary}15`,
-                              borderColor: `${theme.colors.primary}30`,
-                            }}
-                            className="flex-row items-center gap-1 rounded-lg border px-2.5 py-1.5 active:opacity-75"
-                          >
-                            <Ionicons
-                              name="map-outline"
-                              size={13}
-                              color={theme.colors.primary}
-                            />
-                            <Text className="text-xs font-bold text-primary">
-                              Xem hành trình
-                            </Text>
-                          </Pressable>
-                        ) : null}
-                      </View>
-                    ) : null}
-                  </View>
-                );
-              })}
+                      style={{ backgroundColor: theme.colors.border }}
+                      className="h-[1px]"
+                    />
+                  ) : null}
+                  <TeamRescueHistoryCard
+                    item={item}
+                    onViewTrack={setSelectedItem}
+                  />
+                </React.Fragment>
+              ))}
             </View>
           )}
 
@@ -717,10 +550,7 @@ function TrackReplayModal({
             }}
             className="flex-1 rounded-xl border px-3.5 py-2 elevation-4"
           >
-            <Text className="text-xs font-extrabold text-primary" numberOfLines={1}>
-              {item?.requestCode ? `#${item.requestCode}` : "Hành trình ca cứu hộ"}
-            </Text>
-            <Text className="text-[11px] text-text-muted" numberOfLines={1}>
+            <Text className="text-sm text-text" numberOfLines={1}>
               {track?.targetAddress || item?.address || "Chi tiết lộ trình di chuyển"}
             </Text>
           </View>

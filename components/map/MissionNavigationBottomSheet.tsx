@@ -30,6 +30,7 @@ export interface MissionNavigationBottomSheetProps {
  displayPhone: string;
  distanceToTarget: number;
  canComplete: boolean;
+ canManageMission?: boolean;
  isCompleting?: boolean;
  isCanceling?: boolean;
  onCancelMission: () => void;
@@ -50,6 +51,7 @@ export const MissionNavigationBottomSheet = forwardRef<
  displayEmergencyLevel,
  displayPhone,
  canComplete,
+ canManageMission = true,
  isCompleting = false,
  isCanceling = false,
  onCancelMission,
@@ -124,6 +126,7 @@ export const MissionNavigationBottomSheet = forwardRef<
  >
  {/* Header */}
  <View className="flex-row items-center justify-between pb-1">
+ {canManageMission ? (
  <Pressable
  onPress={onCancelMission}
  disabled={isCompleting || isCanceling}
@@ -132,6 +135,9 @@ export const MissionNavigationBottomSheet = forwardRef<
  >
  <Ionicons name="close" size={24} color="#ffffff" />
  </Pressable>
+ ) : (
+ <View className="w-11 h-11" />
+ )}
 
  <View
  className="flex-1 items-center justify-center px-2 active:opacity-75"
@@ -180,6 +186,7 @@ export const MissionNavigationBottomSheet = forwardRef<
  className="flex-1"
  />
  )}
+ {canManageMission ? (
  <Button
  title={"Hoàn thành"}
  onPress={onCompleteMission}
@@ -195,6 +202,7 @@ export const MissionNavigationBottomSheet = forwardRef<
  )}
  className="flex-1"
  />
+ ) : null}
  </View>
  </View>
  </BottomSheetView>

@@ -14,18 +14,21 @@ import {
   decodePolyline,
   findNearbySegment,
 } from "@/helpers/route";
-import { usePathname } from "expo-router";
+import { router, usePathname } from "expo-router";
 import {
   assignmentQueryKeys,
+  teamQueryKeys,
   useLocalActiveMissionQuery,
   useMyActiveTeamQuery,
 } from "@/hooks/queries";
 import { getActiveAssignmentByRequestId, getActiveMission as getBackendActiveMission } from "@/services/assignment.service";
 import { getMapPointDetail, getRoute } from "@/services/map.service";
+import { subscribe } from "@/services/socket";
 import type { RootState } from "@/store";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocationStatus, useUserCoordinates } from "@/hooks/useLocation";
 import { createContext, createElement, useContext, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Toast from "react-native-toast-message";
 import { useSelector } from "react-redux";
 
 const SYNC_THROTTLE_MS = 10000; // Giãn cách tối thiểu 10s giữa các lần tự động sync
@@ -63,6 +66,9 @@ export function ActiveMissionProvider({ children }: { children: ReactNode }) {
   const currentTeamRef = useRef(teamId);
   currentTeamRef.current = teamId;
   const pathname = usePathname();
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+  const handledTerminationRef = useRef<string | null>(null);
   const missionScreen = pathname.endsWith("/mission-navigation") || pathname.endsWith("/pending-assignments");
   const lastSync = useRef({ teamId: "", time: 0 });
   const syncing = useRef(new Set<string>());
@@ -149,6 +155,69 @@ export function ActiveMissionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void syncActiveMission();
   }, [missionScreen, syncActiveMission]);
+
+  // 4. Lắng nghe realtime trạng thái SOS đang cứu hộ (vd: người dân báo SAFE, hủy hoặc hoàn thành)
+  useEffect(() => {
+    const activeMissionId = activeMission?.id;
+    const activeRequestId = activeMission?.request_id;
+    if (!isAuthenticated || !activeMissionId || !activeRequestId) return;
+
+    const unsubscribe = subscribe(
+      `/topic/rescue-requests/${activeRequestId}/status`,
+      async (event: any) => {
+        if (!event || typeof event !== "object") return;
+        if (event.assignmentId && event.assignmentId !== activeMissionId) return;
+
+        const status =
+          typeof event.status === "string" ? event.status.toUpperCase() : "";
+        const isSafe =
+          status === "SAFE" ||
+          (typeof event.reason === "string" &&
+            event.reason.toLowerCase().includes("an toàn"));
+        const isCompleted =
+          status === "COMPLETED" || Boolean(event.completedAt);
+        const isTerminated =
+          isSafe ||
+          isCompleted ||
+          status === "CANCELED" ||
+          Boolean(event.canceledAt);
+
+        if (!isTerminated) return;
+        if (handledTerminationRef.current === activeMissionId) return;
+        handledTerminationRef.current = activeMissionId;
+
+        await clearActiveMission();
+        invalidateActiveMission();
+        queryClient.invalidateQueries({ queryKey: teamQueryKeys.myActiveTeam });
+
+        Toast.show({
+          type: "info",
+          text1: isSafe
+            ? "Người dân đã xác nhận an toàn"
+            : isCompleted
+              ? "Nhiệm vụ cứu hộ đã hoàn thành"
+              : "Nhiệm vụ cứu hộ đã bị hủy",
+          text2:
+            typeof event.reason === "string" && event.reason.trim().length > 0
+              ? event.reason
+              : "Hệ thống đã tự động đóng lộ trình dẫn đường.",
+          visibilityTime: 5000,
+        });
+
+        if (pathnameRef.current.endsWith("/mission-navigation")) {
+          router.replace("/(app)/map");
+        }
+      },
+    );
+
+    return unsubscribe;
+  }, [
+    isAuthenticated,
+    activeMission?.id,
+    activeMission?.request_id,
+    invalidateActiveMission,
+    queryClient,
+  ]);
 
   const points = activeMission?.route?.routes?.[0]?.overview_polyline?.points;
   const routeCoordinates = useMemo(() => points ? decodePolyline(points) : null, [points]);

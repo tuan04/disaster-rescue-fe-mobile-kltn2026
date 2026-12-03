@@ -46,40 +46,34 @@ export default function Badge({
     switch (variant) {
       case "primary":
         return {
-          backgroundColor: `${theme.colors.primary}18`,
-          borderColor: `${theme.colors.primary}33`,
-          color: theme.colors.primary,
+          backgroundColor: theme.colors.primary,
+          color: "#ffffff",
         };
       case "secondary":
         return {
-          backgroundColor: `${theme.colors.secondary}18`,
-          borderColor: `${theme.colors.secondary}33`,
-          color: theme.colors.secondary,
+          backgroundColor: "#0284c7",
+          color: "#ffffff",
         };
       case "success":
         return {
-          backgroundColor: `${theme.colors.success}18`,
-          borderColor: `${theme.colors.success}33`,
-          color: theme.colors.success,
+          backgroundColor: "#16a34a",
+          color: "#ffffff",
         };
       case "warning":
         return {
-          backgroundColor: `${theme.colors.warning}18`,
-          borderColor: `${theme.colors.warning}33`,
-          color: theme.colors.warning,
+          backgroundColor: "#d97706",
+          color: "#ffffff",
         };
       case "danger":
         return {
-          backgroundColor: `${theme.colors.danger}18`,
-          borderColor: `${theme.colors.danger}33`,
-          color: theme.colors.danger,
+          backgroundColor: theme.colors.danger,
+          color: "#ffffff",
         };
       case "neutral":
       default:
         return {
-          backgroundColor: `${theme.colors.textMuted}14`,
-          borderColor: theme.colors.border,
-          color: theme.colors.textMuted,
+          backgroundColor: theme.dark ? "#475569" : "#334155",
+          color: "#ffffff",
         };
     }
   };
@@ -89,15 +83,9 @@ export default function Badge({
 
   return (
     <View
-      style={[
-        {
-          backgroundColor: currentStyle.backgroundColor,
-          borderColor: currentStyle.borderColor,
-        },
-        style,
-      ]}
-      className={`flex-row items-center border rounded-lg ${
-        isSmall ? "px-2 py-0.5" : "px-2.5 py-1"
+      style={[{ backgroundColor: currentStyle.backgroundColor }, style]}
+      className={`flex-row items-center rounded-full ${
+        isSmall ? "px-2.5 py-0.5" : "px-3 py-1"
       } ${className}`}
     >
       {icon && (

@@ -8,7 +8,10 @@ import SegmentedTabs, {
 } from "@/components/common/SegmentedTabs";
 import LocationSuggestionList from "@/components/sos/LocationSuggestionList";
 import ReliefSupplySelector from "@/components/sos/ReliefSupplySelector";
-import type { CreateSOSInput } from "@/database/sos-request.repository";
+import {
+  type CreateSOSInput,
+  hasPendingSelfSOSRequest,
+} from "@/database/sos-request.repository";
 import { useSubmitSOSMutation } from "@/hooks/queries/useSOSQueries";
 import { resolveAddress, searchGoongAutocomplete } from "@/services/dispatch.service";
 import {
@@ -106,8 +109,8 @@ export default function SOSRequestScreen() {
   useEffect(() => {
     const checkPendingSelf = async () => {
       try {
-        // const hasPending = await hasPendingSelfSOSRequest();
-        // setHasPendingSelf(hasPending);
+        const hasPending = await hasPendingSelfSOSRequest();
+        setHasPendingSelf(hasPending);
       } catch (err) {
         console.error("Lỗi kiểm tra yêu cầu cứu hộ tự thân:", err);
       }

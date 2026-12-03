@@ -24,7 +24,7 @@ function MapPointMarker({ point, onPress, sharedPulseAnim }: MapPointMarkerProps
   const pulseAnim = sharedPulseAnim || localPulseAnim;
 
   const isSos = point.pointType === "SOS";
-  const isCompleted = point.status === "COMPLETED";
+  const isCompleted = point.status === "COMPLETED" || point.status === "SAFE";
 
   useEffect(() => {
     // Nếu component cha đã cấp sharedPulseAnim thì cha quản lý loop, không chạy thêm loop riêng

@@ -59,7 +59,7 @@ export const TeamInventoryCard = React.memo<TeamInventoryCardProps>(
  borderColor: theme.colors.border,
  borderWidth: 1,
  }}
- className="flex-row items-center p-3 rounded-2xl mb-2.5 "
+ className="flex-row items-center p-3 rounded-sm mb-2.5 "
  >
  {/* Ảnh vật phẩm */}
  <AppImage

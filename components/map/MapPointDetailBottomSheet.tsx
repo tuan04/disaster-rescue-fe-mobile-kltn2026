@@ -9,7 +9,7 @@ import {
   rescueStatusLabel,
   safePointTypeLabel,
 } from "@/constants/mapPointLables";
-import { useMapPointDetailQuery } from "@/hooks/queries";
+import { useMapPointDetailQuery, useMyActiveTeamQuery } from "@/hooks/queries";
 import type { RootState } from "@/store";
 import type { MapPointDetailRes } from "@/types/map";
 import { Ionicons } from "@expo/vector-icons";
@@ -51,6 +51,15 @@ export const MapPointDetailBottomSheet = React.forwardRef<
   const user = auth?.user;
   const isRescuerOrLeader = Boolean(
     isAuthenticated && (user?.role === "RESCUER" || user?.role === "LEADER")
+  );
+  const { data: myTeam } = useMyActiveTeamQuery({ enabled: isRescuerOrLeader });
+  const isApprovedLeader = Boolean(
+    isRescuerOrLeader &&
+    user?.id &&
+    myTeam &&
+    myTeam.leaderId === user.id &&
+    myTeam.approvalStatus === "APPROVED" &&
+    myTeam.status !== "DISBANDED",
   );
 
   const snapPoints = useMemo(
@@ -268,8 +277,8 @@ export const MapPointDetailBottomSheet = React.forwardRef<
           {(() => {
             const phone = getPhone(detail);
             const isPending = detail.pointType === "SOS" && detail.detail.status === "PENDING";
-            // Ẩn nút nhận cứu hộ đối với khách chưa đăng nhập và người dân (chỉ hiện cho Đội cứu hộ)
-            const showRescueButton = detail.pointType === "SOS" && isRescuerOrLeader;
+            // Chỉ hiện nút nhận cứu hộ cho Đội trưởng của đội đã được phê duyệt
+            const showRescueButton = detail.pointType === "SOS" && isApprovedLeader;
             const canRescue = showRescueButton && isPending && !isAccepting;
 
             if (!phone && !showRescueButton) return null;

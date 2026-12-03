@@ -176,7 +176,7 @@ export default function RescueTeamScreen() {
     isAuthenticated && user?.role === "RESCUER" && !myTeam
   );
   const canCreateTeam = Boolean(
-    isAuthenticated && user?.role === "LEADER"
+    isAuthenticated && user?.role === "RESCUER" && !myTeam
   );
 
   const canShowInvitations = Boolean(

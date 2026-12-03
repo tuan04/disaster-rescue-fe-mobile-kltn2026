@@ -8,8 +8,9 @@ import { saveActiveMission } from "@/database";
 import { makePhoneCall } from "@/helpers/phone";
 import { calculateDistanceKm } from "@/helpers/route";
 import { useActiveMission } from "@/hooks/useActiveMission";
-import { assignmentQueryKeys } from "@/hooks/queries";
+import { assignmentQueryKeys, useMyActiveTeamQuery } from "@/hooks/queries";
 import { useLocation } from "@/hooks/useLocation";
+import * as Location from "expo-location";
 import {
   acceptAssignedRescue,
   getPendingAssignmentsByTeamId,
@@ -27,6 +28,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Linking,
   Pressable,
   RefreshControl,
   Text,
@@ -39,10 +41,25 @@ type FilterLevel = EmergencyLevel | "ALL";
 
 export default function PendingAssignmentsScreen() {
   const theme = useAppTheme();
-  const { coords } = useLocation();
+  const {
+    coords,
+    isRealLocation,
+    permissionDenied,
+    refresh: refreshLocation,
+  } = useLocation();
   const { activeMission, teamId } = useActiveMission();
 
   const auth = useSelector((state: RootState) => state.auth);
+  const { data: myTeam } = useMyActiveTeamQuery({
+    enabled: Boolean(auth?.isAuthenticated),
+  });
+  const isTeamLeader = Boolean(
+    auth?.user?.id &&
+    myTeam &&
+    myTeam.leaderId === auth.user.id &&
+    myTeam.approvalStatus === "APPROVED" &&
+    myTeam.status !== "DISBANDED",
+  );
 
   const [levelFilter, setLevelFilter] = useState<FilterLevel>("ALL");
   const [selectedItem, setSelectedItem] = useState<MapPointDetailRes | null>(
@@ -78,7 +95,7 @@ export default function PendingAssignmentsScreen() {
     return assignments
       .map((pt) => {
         const distanceKm =
-          coords && pt.latitude && pt.longitude
+          isRealLocation && coords && pt.latitude && pt.longitude
             ? calculateDistanceKm(
               coords.latitude,
               coords.longitude,
@@ -194,9 +211,9 @@ export default function PendingAssignmentsScreen() {
         queryKey: ["mapPoints"],
       });
 
-      // Tính lộ trình dẫn đường đến hiện trường (nếu có GPS)
+      // Tính lộ trình dẫn đường đến hiện trường (chỉ dùng tọa độ GPS thật)
       let routeData = null;
-      if (coords?.latitude && coords?.longitude) {
+      if (isRealLocation && coords?.latitude && coords?.longitude) {
         try {
           routeData = await getRoute(
             coords.latitude,
@@ -249,8 +266,25 @@ export default function PendingAssignmentsScreen() {
   });
 
   const handleRescue = useCallback(
-    (item: MapPointDetailRes) => {
+    async (item: MapPointDetailRes) => {
       if (acceptMutation.isPending) return;
+
+      if (!isTeamLeader) {
+        Toast.show({
+          type: "warning",
+          text1: "Không có quyền tiếp nhận",
+          text2: "Chỉ Đội trưởng của đội đã được duyệt mới có thể nhận nhiệm vụ.",
+        });
+        return;
+      }
+
+      if (myTeam?.status === "OFFLINE") {
+        Alert.alert(
+          "Đội đang nghỉ ngơi",
+          "Đội của bạn đang ở trạng thái Nghỉ ngơi. Vui lòng chuyển sang trạng thái Hoạt động trước khi tiếp nhận nhiệm vụ.",
+        );
+        return;
+      }
 
       // 1. Kiểm tra nếu đội đang có ca cứu hộ hoạt động dở
       if (activeMission) {
@@ -268,7 +302,28 @@ export default function PendingAssignmentsScreen() {
         return;
       }
 
-      // 2. Xác nhận nhận cứu hộ
+      // 2. Bắt buộc phải bật GPS và có tọa độ thật của thiết bị
+      const gpsEnabled = await Location.hasServicesEnabledAsync().catch(() => false);
+      let hasGps = gpsEnabled && isRealLocation;
+      if (gpsEnabled && !hasGps && refreshLocation) {
+        hasGps = await refreshLocation();
+      }
+      if (!gpsEnabled || !hasGps || permissionDenied) {
+        Alert.alert(
+          "Yêu cầu bật GPS",
+          "Đội trưởng bắt buộc phải bật GPS và cấp quyền vị trí để nhận nhiệm vụ cứu hộ và tính lộ trình an toàn.",
+          [
+            { text: "Đóng", style: "cancel" },
+            {
+              text: "Mở cài đặt",
+              onPress: () => void Linking.openSettings(),
+            },
+          ],
+        );
+        return;
+      }
+
+      // 3. Xác nhận nhận cứu hộ
       const locationText =
         item.address ||
         `Tọa độ (${item.latitude.toFixed(4)}, ${item.longitude.toFixed(4)})`;
@@ -288,12 +343,31 @@ export default function PendingAssignmentsScreen() {
         ],
       );
     },
-    [activeMission, acceptMutation],
+    [
+      activeMission,
+      acceptMutation,
+      isRealLocation,
+      isTeamLeader,
+      myTeam?.status,
+      permissionDenied,
+      refreshLocation,
+    ],
   );
 
-  const handleReject = useCallback((item: MapPointDetailRes) => {
-    setRejectingItem(item);
-  }, []);
+  const handleReject = useCallback(
+    (item: MapPointDetailRes) => {
+      if (!isTeamLeader) {
+        Toast.show({
+          type: "warning",
+          text1: "Không có quyền từ chối",
+          text2: "Chỉ Đội trưởng mới có thể từ chối nhiệm vụ được phân công.",
+        });
+        return;
+      }
+      setRejectingItem(item);
+    },
+    [isTeamLeader],
+  );
 
   const handleConfirmReject = useCallback(
     (reason?: string) => {
@@ -462,6 +536,7 @@ export default function PendingAssignmentsScreen() {
                   onCall={handleCallPhone}
                   onRescue={handleRescue}
                   onReject={handleReject}
+                  canAct={isTeamLeader}
                   isRescuing={
                     acceptMutation.isPending && rescuingItemId === item.id
                   }

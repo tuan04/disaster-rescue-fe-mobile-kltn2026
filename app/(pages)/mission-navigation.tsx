@@ -14,7 +14,9 @@ import { useLocation } from "@/hooks/useLocation";
 import { useRescue } from "@/hooks/useRescue";
 import { useActiveMission } from "@/hooks/useActiveMission";
 import { useRoute } from "@/hooks/useRoute";
-import { useMapPointDetailQuery } from "@/hooks/queries";
+import { useMapPointDetailQuery, useMyActiveTeamQuery } from "@/hooks/queries";
+import type { RootState } from "@/store";
+import { useSelector } from "react-redux";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import type BottomSheet from "@gorhom/bottom-sheet";
 import {
@@ -70,6 +72,15 @@ export default function MissionNavigationScreen() {
     }, [mapReady, missionId, routeCoordinates]);
 
     // Nghiệp vụ ca cứu hộ (hủy ca, hoàn thành ca)
+    const authUser = useSelector((state: RootState) => state.auth?.user);
+    const { data: myTeam } = useMyActiveTeamQuery({ enabled: Boolean(authUser?.id) });
+    const isTeamLeader = Boolean(
+        authUser?.id &&
+        myTeam &&
+        myTeam.leaderId === authUser.id &&
+        myTeam.approvalStatus === "APPROVED",
+    );
+
     const {
         handleCompleteMission,
         isCompleting,
@@ -455,6 +466,7 @@ export default function MissionNavigationScreen() {
                         : distanceToTarget
                 }
                 canComplete={canComplete}
+                canManageMission={isTeamLeader}
                 isCompleting={isCompleting}
                 isCanceling={isCanceling}
                 onCancelMission={handleOpenCancelModal}

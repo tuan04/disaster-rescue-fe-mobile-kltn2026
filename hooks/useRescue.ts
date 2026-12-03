@@ -6,7 +6,7 @@ import {
   getActiveMission,
   saveActiveMission,
 } from "@/database";
-import { assignmentQueryKeys, teamQueryKeys } from "@/hooks/queries";
+import { assignmentQueryKeys, teamQueryKeys, useLocalActiveMissionQuery, useMyActiveTeamQuery } from "@/hooks/queries";
 import {
   acceptRescueRequest,
   cancelAssignment,
@@ -18,9 +18,10 @@ import type { MapPointDetailRes } from "@/types/map";
 import type { TeamResponse } from "@/types/rescueTeam";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { useCallback } from "react";
-import { Alert } from "react-native";
+import { Alert, Linking } from "react-native";
 import Toast from "react-native-toast-message";
 import { useLocation } from "@/hooks/useLocation";
 import { useSelector } from "react-redux";
@@ -51,6 +52,12 @@ export function useRescue(props: UseRescueProps = {}) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const user = useSelector((state: RootState) => state.auth?.user);
+  const isAuthenticated = useSelector((state: RootState) => state.auth?.isAuthenticated);
+  const canQueryTeam = Boolean(
+    isAuthenticated && (user?.role === "RESCUER" || user?.role === "LEADER"),
+  );
+  const { data: myTeam } = useMyActiveTeamQuery({ enabled: canQueryTeam });
+  const { data: activeMission } = useLocalActiveMissionQuery();
 
   const acceptRescueMutation = useMutation({
     mutationFn: ({
@@ -126,18 +133,56 @@ export function useRescue(props: UseRescueProps = {}) {
     async (detail: MapPointDetailRes) => {
       if (detail.pointType !== "SOS") return;
 
-      let success = isRealLocation;
-      if (!success && refreshLocation) {
+      if (!myTeam || myTeam.leaderId !== user?.id || myTeam.approvalStatus !== "APPROVED") {
+        Toast.show({
+          type: "warning",
+          text1: "Không có quyền tiếp nhận",
+          text2: "Chỉ Đội trưởng của đội cứu hộ đã được duyệt mới có thể nhận nhiệm vụ.",
+        });
+        return;
+      }
+
+      if (myTeam.status === "OFFLINE") {
+        Alert.alert(
+          "Đội đang nghỉ ngơi",
+          "Đội của bạn đang ở trạng thái Nghỉ ngơi. Vui lòng chuyển sang trạng thái Hoạt động trong mục Quản lý đội cứu hộ trước khi nhận nhiệm vụ.",
+        );
+        return;
+      }
+
+      if (activeMission) {
+        Alert.alert(
+          "Đội đang trong ca cứu hộ",
+          "Đội của bạn hiện đang thực hiện một ca cứu hộ khác. Bạn cần hoàn thành hoặc hủy ca hiện tại trước khi tiếp nhận ca mới.",
+          [
+            { text: "Đóng", style: "cancel" },
+            {
+              text: "Xem ca hiện tại",
+              onPress: () => router.push("/(pages)/mission-navigation"),
+            },
+          ],
+        );
+        return;
+      }
+
+      const gpsEnabled = await Location.hasServicesEnabledAsync().catch(() => false);
+      let success = gpsEnabled && isRealLocation;
+      if (gpsEnabled && !success && refreshLocation) {
         success = await refreshLocation();
       }
 
-      if (!success || permissionDenied) {
-        Toast.show({
-          type: "warning",
-          text1: "Yêu cầu bật vị trí",
-          text2:
-            "Bạn bắt buộc phải bật GPS định vị thực tế của thiết bị và cấp quyền vị trí để thực hiện nhận cứu hộ.",
-        });
+      if (!gpsEnabled || !success || permissionDenied) {
+        Alert.alert(
+          "Yêu cầu bật GPS",
+          "Đội trưởng bắt buộc phải bật GPS và cấp quyền vị trí để nhận nhiệm vụ cứu hộ và tính lộ trình an toàn.",
+          [
+            { text: "Đóng", style: "cancel" },
+            {
+              text: "Mở cài đặt",
+              onPress: () => void Linking.openSettings(),
+            },
+          ],
+        );
         return;
       }
 
@@ -162,6 +207,9 @@ export function useRescue(props: UseRescueProps = {}) {
     },
     [
       acceptRescueMutation,
+      activeMission,
+      myTeam,
+      router,
       user?.id,
       isRealLocation,
       permissionDenied,
