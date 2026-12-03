@@ -255,6 +255,7 @@ export default function NotificationsScreen() {
  return (
  <ScreenContainer
  scrollable={false}
+ noPaddingHorizontal
  className="flex-1 bg-background"
  header={<Header title="Thông báo" />}
  >
@@ -284,6 +285,7 @@ export default function NotificationsScreen() {
  return (
  <ScreenContainer
  scrollable={false}
+ noPaddingHorizontal
  className="flex-1 bg-background"
  header={
  <Header
@@ -370,6 +372,9 @@ export default function NotificationsScreen() {
  <FlatList
  data={notifications}
  keyExtractor={(item) => item.id}
+ ItemSeparatorComponent={() => (
+ <View className="h-[1px] bg-slate-200/70 dark:bg-slate-800 mx-4" />
+ )}
  renderItem={({ item }) => (
  <NotificationItem
  notification={item}

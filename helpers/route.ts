@@ -126,10 +126,9 @@ export function calculateDirectMetrics(
   };
 }
 
-// Index immutable route geometry once. Each block covers consecutive vertices.
+// Precompute cumulative remaining distances for each route vertex once.
 export function indexRoute(coordinates: number[][]) {
   const distances = new Array<number>(coordinates.length);
-  const blocks = [];
   let distance = 0;
   for (let i = coordinates.length - 1; i >= 0; i--) {
     if (i + 1 < coordinates.length) {
@@ -139,20 +138,7 @@ export function indexRoute(coordinates: number[][]) {
     }
     distances[i] = distance;
   }
-  for (let start = 0; start < coordinates.length; start += 32) {
-    const end = Math.min(start + 32, coordinates.length);
-    let [west, south] = coordinates[start];
-    let east = west, north = south;
-    for (let i = start + 1; i < end; i++) {
-      const [lng, lat] = coordinates[i];
-      west = Math.min(west, lng);
-      east = Math.max(east, lng);
-      south = Math.min(south, lat);
-      north = Math.max(north, lat);
-    }
-    blocks.push({ start, end, west, east, south, north });
-  }
-  return { coordinates, distances, blocks };
+  return { coordinates, distances };
 }
 
 // Conservative bounds include the rounding in calculateDistanceMeters.
@@ -173,35 +159,64 @@ export function getRemainingRouteCoordinates(
   route: ReturnType<typeof indexRoute>, currentLat: number | null | undefined,
   currentLng: number | null | undefined, lastIndex: number, includeCurrentLocation: boolean,
 ) {
-  const { coordinates, distances, blocks } = route;
-  if (!coordinates.length || currentLat == null || currentLng == null ||
+  const { coordinates, distances } = route;
+  if (coordinates.length < 2 || currentLat == null || currentLng == null ||
       !Number.isFinite(currentLat) || !Number.isFinite(currentLng)) {
     return { remainingCoordinates: coordinates, nearestIndex: lastIndex, distance: distances[0] ?? 0 };
   }
+
   const radius = 45;
   const bounds = nearbyBounds(currentLat, currentLng, radius);
-  let nearestIndex = lastIndex;
+  const maxSegmentIndex = coordinates.length - 2;
+  const startSegment = Math.max(0, Math.min(lastIndex, maxSegmentIndex));
+
+  let bestSegmentIndex = startSegment;
   let bestDistance = Infinity;
-  for (const block of blocks) {
-    if (block.end <= lastIndex || block.north < bounds.south || block.south > bounds.north ||
-        block.east < bounds.west || block.west > bounds.east) continue;
-    for (let i = Math.max(lastIndex, block.start); i < block.end; i++) {
-      const [lng, lat] = coordinates[i];
-      const distance = calculateDistanceMeters(currentLat, currentLng, lat, lng);
-      if (distance <= radius && distance < bestDistance) {
-        nearestIndex = i;
-        bestDistance = distance;
-      }
+  let bestProjection: { lat: number; lng: number; distanceMeters: number; t: number } | null = null;
+
+  for (let i = startSegment; i <= maxSegmentIndex; i++) {
+    const [aLng, aLat] = coordinates[i];
+    const [bLng, bLat] = coordinates[i + 1];
+
+    const segMinLat = aLat < bLat ? aLat : bLat;
+    const segMaxLat = aLat > bLat ? aLat : bLat;
+    if (segMaxLat < bounds.south || segMinLat > bounds.north) continue;
+
+    const segMinLng = aLng < bLng ? aLng : bLng;
+    const segMaxLng = aLng > bLng ? aLng : bLng;
+    if (segMaxLng < bounds.west || segMinLng > bounds.east) continue;
+
+    const proj = projectPointOnSegment(currentLat, currentLng, aLat, aLng, bLat, bLng);
+    if (proj.distanceMeters <= radius && proj.distanceMeters < bestDistance) {
+      bestDistance = proj.distanceMeters;
+      bestSegmentIndex = i;
+      bestProjection = proj;
     }
   }
-  const attach = includeCurrentLocation && Number.isFinite(bestDistance);
-  // Keep two points for MapLibre when the last vertex has been reached.
-  const start = attach ? nearestIndex : Math.min(nearestIndex, Math.max(0, coordinates.length - 2));
-  const suffix = start === 0 ? coordinates : coordinates.slice(start);
+
+  if (bestProjection && includeCurrentLocation) {
+    const nextVertexIndex = bestSegmentIndex + 1;
+    const suffix = coordinates.slice(nextVertexIndex);
+    const [nextLng, nextLat] = coordinates[nextVertexIndex];
+    const distToNext = calculateDistanceMeters(
+      bestProjection.lat,
+      bestProjection.lng,
+      nextLat,
+      nextLng,
+    );
+    return {
+      remainingCoordinates: [[bestProjection.lng, bestProjection.lat], ...suffix],
+      nearestIndex: bestSegmentIndex,
+      distance: (distances[nextVertexIndex] ?? 0) + distToNext,
+    };
+  }
+
+  const fallbackStart = Math.min(bestSegmentIndex, maxSegmentIndex);
+  const suffix = fallbackStart === 0 ? coordinates : coordinates.slice(fallbackStart);
   return {
-    remainingCoordinates: attach ? [[currentLng, currentLat], ...suffix] : suffix,
-    nearestIndex,
-    distance: distances[start] + (attach ? bestDistance : 0),
+    remainingCoordinates: suffix,
+    nearestIndex: bestSegmentIndex,
+    distance: distances[fallbackStart] ?? 0,
   };
 }
 

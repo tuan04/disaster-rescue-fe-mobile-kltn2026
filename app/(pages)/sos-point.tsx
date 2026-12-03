@@ -7,6 +7,7 @@ import { calculateDistanceKm } from "@/helpers/route";
 import { useAppTheme } from "@/constants/theme";
 import { useMapPointsQuery } from "@/hooks/queries";
 import { useUserCoordinates } from "@/hooks/useLocation";
+import { useRescue } from "@/hooks/useRescue";
 import type { EmergencyLevel, RequestStatus, SosMapPointRes } from "@/types/map";
 import { Ionicons } from "@expo/vector-icons";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
@@ -25,10 +26,13 @@ export default function SosPointScreen() {
  const theme = useAppTheme();
  const coords = useUserCoordinates();
  const params = useLocalSearchParams<{ pointId?: string }>();
- const detailSheetRef = useRef<BottomSheetModal>(null);
- const [selectedPointId, setSelectedPointId] = useState<string | null>(
- params.pointId || null,
- );
+  const detailSheetRef = useRef<BottomSheetModal>(null);
+  const [selectedPointId, setSelectedPointId] = useState<string | null>(
+    params.pointId || null,
+  );
+  const { handleRescue, isAccepting } = useRescue({
+    detailSheetRef,
+  });
 
  const [statusFilter, setStatusFilter] = useState<RequestStatus | "ALL">("ALL");
  const [levelFilter, setLevelFilter] = useState<EmergencyLevel | "ALL">("ALL");
@@ -257,12 +261,14 @@ export default function SosPointScreen() {
  />
  )}
 
- {/* Map Point Detail Bottom Sheet */}
- <MapPointDetailBottomSheet
- ref={detailSheetRef}
- pointId={selectedPointId}
- onDismiss={() => setSelectedPointId(null)}
- />
+      {/* Map Point Detail Bottom Sheet */}
+      <MapPointDetailBottomSheet
+        ref={detailSheetRef}
+        pointId={selectedPointId}
+        onDismiss={() => setSelectedPointId(null)}
+        onRescue={handleRescue}
+        isAccepting={isAccepting}
+      />
  </ScreenContainer>
  );
 }

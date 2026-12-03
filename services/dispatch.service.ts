@@ -269,6 +269,7 @@ export const createHazardReports = async (
   } else {
     formData = new FormData();
     formData.append("hazardType", payload.hazardType);
+    formData.append("reporterPhone", payload.reporterPhone.trim());
     if (payload.description) {
       formData.append("description", payload.description.trim());
     }

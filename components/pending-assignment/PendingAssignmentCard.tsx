@@ -17,6 +17,7 @@ export interface PendingAssignmentCardProps {
  onRescue?: (item: MapPointDetailRes) => void;
  onReject?: (item: MapPointDetailRes) => void;
  isRescuing?: boolean;
+ canAct?: boolean;
  className?: string;
 }
 
@@ -28,6 +29,7 @@ const PendingAssignmentCard = React.memo(
  onRescue,
  onReject,
  isRescuing = false,
+ canAct = true,
  className = "",
  }: PendingAssignmentCardProps) => {
  const theme = useAppTheme();
@@ -96,7 +98,8 @@ const PendingAssignmentCard = React.memo(
  ) : null}
  </View>
 
- {/* 3. Hai nút: Từ chối & Cứu hộ */}
+ {/* 3. Hai nút: Từ chối & Cứu hộ (chỉ dành cho Đội trưởng) */}
+ {canAct ? (
  <View className="mt-3.5 flex-row gap-2.5">
  <Pressable
  onPress={() => onReject?.(item)}
@@ -125,6 +128,7 @@ const PendingAssignmentCard = React.memo(
  )}
  </Pressable>
  </View>
+ ) : null}
  </Pressable>
  );
  },

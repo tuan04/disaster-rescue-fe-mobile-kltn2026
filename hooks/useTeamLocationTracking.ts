@@ -1,4 +1,5 @@
 import { calculateDistanceMeters } from "@/helpers/route";
+import { useMyActiveTeamQuery } from "@/hooks/queries/useRescueTeamQueries";
 import { useLocation } from "@/hooks/useLocation";
 import { updateTeamLocation } from "@/services/resources-management.service";
 import type { UpdateTeamLocationRequest } from "@/types/assignment";
@@ -27,10 +28,24 @@ export function useTeamLocationTracking({
   onSuccess,
   onError,
 }: UseTeamLocationTrackingOptions = {}) {
-  const profile = useSelector((state: RootState) => state.auth?.profile);
+  const auth = useSelector((state: RootState) => state.auth);
+  const isAuthenticated = Boolean(auth?.isAuthenticated);
+  const user = auth?.user;
+  const canQueryTeam = Boolean(
+    isAuthenticated && (user?.role === "RESCUER" || user?.role === "LEADER"),
+  );
+  const { data: myTeam } = useMyActiveTeamQuery({ enabled: canQueryTeam });
 
-  // Chỉ bật tracking khi user có role LEADER trong đội
-  const isLeader = profile?.volunteerProfile?.currentRoleInTeam === "LEADER";
+  // Nguồn chân lý từ resource-management-service: đúng đội trưởng, đội đã duyệt và không OFFLINE/DISBANDED
+  const isLeader = Boolean(
+    isAuthenticated &&
+    user?.id &&
+    myTeam &&
+    myTeam.leaderId === user.id &&
+    myTeam.approvalStatus === "APPROVED" &&
+    myTeam.status !== "OFFLINE" &&
+    myTeam.status !== "DISBANDED",
+  );
   const shouldTrack = enabled && isLeader;
 
   // Lấy dữ liệu vị trí dùng chung

@@ -7,7 +7,9 @@ import ChangePasswordModal from "@/components/settings/ChangePasswordModal";
 import SettingItem from "@/components/settings/SettingItem";
 import UpgradeRescuerModal from "@/components/settings/UpgradeRescuerModal";
 import { ColorTokens, Spacing, useTheme } from "@/constants/theme";
+import { clearActiveMission } from "@/database";
 import { clearTokens, getAccessToken, getRefreshToken } from "@/helpers/secureStore";
+import { assignmentQueryKeys, teamQueryKeys } from "@/hooks/queries";
 import { sosQueryKeys } from "@/hooks/queries/useSOSQueries";
 import { useMyProfileQuery } from "@/hooks/queries/useUserQueries";
 import { logoutAccount } from "@/services/auth.service";
@@ -74,6 +76,9 @@ export default function Setting() {
       if (response.success) {
         await clearTokens();
         await handleAuthLogoutSOSCleanup();
+        await clearActiveMission().catch(() => {});
+        queryClient.setQueryData(assignmentQueryKeys.localActive, null);
+        queryClient.removeQueries({ queryKey: teamQueryKeys.myActiveTeam });
         queryClient.invalidateQueries({ queryKey: sosQueryKeys.all });
         queryClient.invalidateQueries({ queryKey: sosQueryKeys.activeSynced });
         dispatch(logout());

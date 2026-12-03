@@ -59,7 +59,7 @@ export function useForegroundLocationWatcher() {
           return false;
         }
 
-        const cached = await Location.getLastKnownPositionAsync({});
+        const cached = await Location.getLastKnownPositionAsync({ maxAge: 60_000 });
         if (!current()) return false;
         if (cached) publish(cached);
 

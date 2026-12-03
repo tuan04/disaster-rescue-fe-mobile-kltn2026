@@ -7,7 +7,9 @@ import {
  useRemoveTeamMemberMutation,
  useTransferLeaderMutation,
 } from "@/hooks/queries/useRescueTeamQueries";
-import { ApiError } from "@/services/api";
+import { userQueryKeys } from "@/hooks/queries/useUserQueries";
+import { ApiError, refreshSessionTokens } from "@/services/api";
+import { useQueryClient } from "@tanstack/react-query";
 import type { MemberResponse, TeamResponse } from "@/types/rescueTeam";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -48,6 +50,7 @@ export const MemberActionBottomSheet = forwardRef<
  ) => {
  const theme = useAppTheme();
  const insets = useSafeAreaInsets();
+ const queryClient = useQueryClient();
 
  // Quản lý Modal popup xác nhận nổi lên giữa màn hình
  const [activeModal, setActiveModal] = useState<ActiveActionModal>(null);
@@ -97,6 +100,9 @@ export const MemberActionBottomSheet = forwardRef<
  newLeaderId: member.memberId,
  },
  });
+
+ queryClient.invalidateQueries({ queryKey: userQueryKeys.profile });
+ void refreshSessionTokens();
 
  Toast.show({
  type: "success",

@@ -82,9 +82,21 @@ export async function saveActiveMission(
   input: SaveActiveMissionInput,
   previousMissionId?: string | null,
   expectedCompletionVersion?: number,
-): Promise<void> {
+): Promise<ActiveMissionParsed | null> {
   const db = await getDatabaseAsync();
-  if (expectedCompletionVersion !== undefined && expectedCompletionVersion !== completionVersion) return;
+  if (expectedCompletionVersion !== undefined && expectedCompletionVersion !== completionVersion) {
+    return null;
+  }
+
+  // Nếu là thao tác nhận ca mới chủ động (không phải sync nền), xóa cờ vừa kết thúc cũ
+  // để tránh trường hợp hủy rồi nhận lại cùng 1 SOS bị sync xóa nhầm.
+  if (previousMissionId === undefined) {
+    recentlyFinishedMissions.delete(input.id);
+    recentlyFinishedMissions.delete(input.requestId);
+    pendingCompletions.delete(input.id);
+    pendingCompletions.delete(input.requestId);
+  }
+
   const now = Date.now();
   const routeJson = input.routeData ? JSON.stringify(input.routeData) : null;
   // During server recovery a new acceptance can be saved while details are loading.
@@ -111,6 +123,19 @@ export async function saveActiveMission(
       ...(previousMissionId === undefined ? [] : [previousMissionId]),
     ],
   );
+
+  return {
+    id: input.id,
+    request_id: input.requestId,
+    campaign_team_id: input.campaignTeamId,
+    target_latitude: input.targetLatitude,
+    target_longitude: input.targetLongitude,
+    address: input.address || null,
+    reporter_phone: input.reporterPhone || null,
+    route: input.routeData ?? null,
+    started_at: now,
+    updated_at: now,
+  };
 }
 
 /**

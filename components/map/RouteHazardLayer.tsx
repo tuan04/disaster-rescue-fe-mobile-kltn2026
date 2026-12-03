@@ -7,6 +7,7 @@ import { Image, View } from "react-native";
 
 export interface RouteHazardLayerProps {
  hazards?: RouteHazardDto[];
+ onHazardPress?: (hazardId: string) => void;
 }
 
 function createCircleFeature(
@@ -38,7 +39,7 @@ function createCircleFeature(
  };
 }
 
-function RouteHazardLayer({ hazards }: RouteHazardLayerProps) {
+function RouteHazardLayer({ hazards, onHazardPress }: RouteHazardLayerProps) {
  const circlesGeoJSON = useMemo(() => {
  if (!hazards || hazards.length === 0) return null;
 
@@ -90,6 +91,7 @@ function RouteHazardLayer({ hazards }: RouteHazardLayerProps) {
  id={`route-hazard-${h.id}`}
  lngLat={[h.longitude, h.latitude]}
  anchor="center"
+ onPress={() => onHazardPress?.(h.id)}
  >
  <View className="w-7 h-7 rounded-full bg-white/95 items-center justify-center border border-red-500 elevation-4">
  {meta?.iconUrl ? (

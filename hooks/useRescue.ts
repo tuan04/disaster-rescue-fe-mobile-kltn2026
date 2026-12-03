@@ -6,21 +6,22 @@ import {
   getActiveMission,
   saveActiveMission,
 } from "@/database";
-import { assignmentQueryKeys, teamQueryKeys } from "@/hooks/queries";
+import { assignmentQueryKeys, teamQueryKeys, useLocalActiveMissionQuery, useMyActiveTeamQuery } from "@/hooks/queries";
 import {
   acceptRescueRequest,
   cancelAssignment,
   completeAssignment,
 } from "@/services/assignment.service";
 import { getRoute } from "@/services/map.service";
-import type { RootState } from "@/store";
+import { store, type RootState } from "@/store";
 import type { MapPointDetailRes } from "@/types/map";
 import type { TeamResponse } from "@/types/rescueTeam";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import * as Location from "expo-location";
 import { useRouter } from "expo-router";
 import { useCallback } from "react";
-import { Alert } from "react-native";
+import { Alert, Linking } from "react-native";
 import Toast from "react-native-toast-message";
 import { useLocation } from "@/hooks/useLocation";
 import { useSelector } from "react-redux";
@@ -51,6 +52,10 @@ export function useRescue(props: UseRescueProps = {}) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const user = useSelector((state: RootState) => state.auth?.user);
+  const isAuthenticated = useSelector((state: RootState) => state.auth?.isAuthenticated);
+  const canQueryTeam = Boolean(isAuthenticated);
+  const { data: myTeam } = useMyActiveTeamQuery({ enabled: canQueryTeam });
+  const { data: activeMission } = useLocalActiveMissionQuery();
 
   const acceptRescueMutation = useMutation({
     mutationFn: ({
@@ -78,18 +83,29 @@ export function useRescue(props: UseRescueProps = {}) {
       queryClient.invalidateQueries({ queryKey: ["mapPointDetail", pointId] });
       detailSheetRef?.current?.dismiss();
 
+      // Đọc tọa độ GPS mới nhất trực tiếp từ store để tránh stale closure sau refreshLocation()
+      const latestLoc = store.getState().location;
+      const routeLat =
+        latestLoc.isRealLocation && latestLoc.coords?.latitude
+          ? latestLoc.coords.latitude
+          : currentLat;
+      const routeLng =
+        latestLoc.isRealLocation && latestLoc.coords?.longitude
+          ? latestLoc.coords.longitude
+          : currentLng;
+
       let routeData = null;
-      if (currentLat && currentLng) {
+      if (routeLat && routeLng) {
         try {
-          routeData = await getRoute(currentLat, currentLng, requestId);
+          routeData = await getRoute(routeLat, routeLng, requestId);
         } catch (routeErr) {
           console.warn("[useRescue] Lỗi tính lộ trình:", routeErr);
         }
       }
 
-      // Lưu trạng thái và tuyến đường vào SQLite để offline/reload không bị mất
+      // Lưu trạng thái và tuyến đường vào SQLite + cập nhật ngay React Query cache trước khi mở màn hình dẫn đường
       try {
-        await saveActiveMission({
+        const savedMission = await saveActiveMission({
           id: res?.data?.id,
           campaignTeamId: res.data.campaignTeamId,
           requestId,
@@ -100,7 +116,13 @@ export function useRescue(props: UseRescueProps = {}) {
             detail.pointType === "SOS" ? detail.detail.reporterPhone : null,
           routeData,
         });
-        queryClient.invalidateQueries({
+        if (savedMission) {
+          queryClient.setQueryData<ActiveMissionParsed | null>(
+            assignmentQueryKeys.localActive,
+            savedMission,
+          );
+        }
+        await queryClient.invalidateQueries({
           queryKey: assignmentQueryKeys.localActive,
         });
       } catch (e) {
@@ -126,18 +148,56 @@ export function useRescue(props: UseRescueProps = {}) {
     async (detail: MapPointDetailRes) => {
       if (detail.pointType !== "SOS") return;
 
-      let success = isRealLocation;
-      if (!success && refreshLocation) {
+      if (!myTeam || myTeam.leaderId !== user?.id || myTeam.approvalStatus !== "APPROVED") {
+        Toast.show({
+          type: "warning",
+          text1: "Không có quyền tiếp nhận",
+          text2: "Chỉ Đội trưởng của đội cứu hộ đã được duyệt mới có thể nhận nhiệm vụ.",
+        });
+        return;
+      }
+
+      if (myTeam.status === "OFFLINE") {
+        Alert.alert(
+          "Đội đang nghỉ ngơi",
+          "Đội của bạn đang ở trạng thái Nghỉ ngơi. Vui lòng chuyển sang trạng thái Hoạt động trong mục Quản lý đội cứu hộ trước khi nhận nhiệm vụ.",
+        );
+        return;
+      }
+
+      if (activeMission) {
+        Alert.alert(
+          "Đội đang trong ca cứu hộ",
+          "Đội của bạn hiện đang thực hiện một ca cứu hộ khác. Bạn cần hoàn thành hoặc hủy ca hiện tại trước khi tiếp nhận ca mới.",
+          [
+            { text: "Đóng", style: "cancel" },
+            {
+              text: "Xem ca hiện tại",
+              onPress: () => router.push("/(pages)/mission-navigation"),
+            },
+          ],
+        );
+        return;
+      }
+
+      const gpsEnabled = await Location.hasServicesEnabledAsync().catch(() => false);
+      let success = gpsEnabled && isRealLocation;
+      if (gpsEnabled && !success && refreshLocation) {
         success = await refreshLocation();
       }
 
-      if (!success || permissionDenied) {
-        Toast.show({
-          type: "warning",
-          text1: "Yêu cầu bật vị trí",
-          text2:
-            "Bạn bắt buộc phải bật GPS định vị thực tế của thiết bị và cấp quyền vị trí để thực hiện nhận cứu hộ.",
-        });
+      if (!gpsEnabled || !success || permissionDenied) {
+        Alert.alert(
+          "Yêu cầu bật GPS",
+          "Đội trưởng bắt buộc phải bật GPS và cấp quyền vị trí để nhận nhiệm vụ cứu hộ và tính lộ trình an toàn.",
+          [
+            { text: "Đóng", style: "cancel" },
+            {
+              text: "Mở cài đặt",
+              onPress: () => void Linking.openSettings(),
+            },
+          ],
+        );
         return;
       }
 
@@ -162,6 +222,9 @@ export function useRescue(props: UseRescueProps = {}) {
     },
     [
       acceptRescueMutation,
+      activeMission,
+      myTeam,
+      router,
       user?.id,
       isRealLocation,
       permissionDenied,
@@ -281,6 +344,7 @@ export function useRescue(props: UseRescueProps = {}) {
     (
       assignmentIdOrFn?: string | ((...args: any[]) => any) | unknown,
       maybeOnBeforeLeave?: (() => Promise<void> | void) | unknown,
+      distanceMeters?: number,
     ) => {
       let customAssignmentId: string | undefined;
       let onBeforeLeave: (() => Promise<void> | void) | undefined;
@@ -294,9 +358,16 @@ export function useRescue(props: UseRescueProps = {}) {
         onBeforeLeave = assignmentIdOrFn as () => Promise<void> | void;
       }
 
+      const isBufferZone =
+        typeof distanceMeters === "number" &&
+        Number.isFinite(distanceMeters) &&
+        distanceMeters > 100;
+
       Alert.alert(
-        "Hoàn thành ca cứu hộ",
-        "Xác nhận đội cứu hộ đã tiếp cận và hoàn thành nhiệm vụ này?",
+        isBufferZone ? "Xác nhận hoàn thành ở khoảng cách xa" : "Hoàn thành ca cứu hộ",
+        isBufferZone
+          ? `Đội hiện còn cách tọa độ người bị nạn khoảng ${Math.round(distanceMeters)} m. Bạn có chắc chắn đã tiếp cận nạn nhân và hoàn thành cứu hộ chưa?`
+          : "Xác nhận đội cứu hộ đã tiếp cận và hoàn thành nhiệm vụ này?",
         [
           { text: "Chưa", style: "cancel" },
           {

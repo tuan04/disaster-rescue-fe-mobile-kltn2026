@@ -1,3 +1,4 @@
+import { clearActiveMission } from "@/database";
 import {
   clearTokens,
   getAccessToken,
@@ -69,6 +70,7 @@ const resolvePendingRequests = (newAccessToken: string) => {
 
 const handleSessionExpired = async () => {
   await clearTokens();
+  await clearActiveMission().catch(() => {});
   store.dispatch(logout());
   router.replace("/(auth)/login");
 };
@@ -107,6 +109,19 @@ const refreshAccessToken = async (): Promise<{
     accessToken: payload.accessToken,
     refreshToken: payload.refreshToken ?? refreshToken,
   };
+};
+
+/**
+ * Chủ động làm mới access token khi vai trò người dùng thay đổi (vd: vừa được duyệt/chuyển quyền LEADER).
+ * Không tự động đăng xuất nếu lỗi mạng tạm thời.
+ */
+export const refreshSessionTokens = async (): Promise<boolean> => {
+  try {
+    await refreshAccessToken();
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 // Danh sách các endpoint công khai không cần gán Bearer Token và không chạy cơ chế Refresh Token khi 401/403
