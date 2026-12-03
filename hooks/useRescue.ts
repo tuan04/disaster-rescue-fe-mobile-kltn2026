@@ -344,6 +344,7 @@ export function useRescue(props: UseRescueProps = {}) {
     (
       assignmentIdOrFn?: string | ((...args: any[]) => any) | unknown,
       maybeOnBeforeLeave?: (() => Promise<void> | void) | unknown,
+      distanceMeters?: number,
     ) => {
       let customAssignmentId: string | undefined;
       let onBeforeLeave: (() => Promise<void> | void) | undefined;
@@ -357,9 +358,16 @@ export function useRescue(props: UseRescueProps = {}) {
         onBeforeLeave = assignmentIdOrFn as () => Promise<void> | void;
       }
 
+      const isBufferZone =
+        typeof distanceMeters === "number" &&
+        Number.isFinite(distanceMeters) &&
+        distanceMeters > 100;
+
       Alert.alert(
-        "Hoàn thành ca cứu hộ",
-        "Xác nhận đội cứu hộ đã tiếp cận và hoàn thành nhiệm vụ này?",
+        isBufferZone ? "Xác nhận hoàn thành ở khoảng cách xa" : "Hoàn thành ca cứu hộ",
+        isBufferZone
+          ? `Đội hiện còn cách tọa độ người bị nạn khoảng ${Math.round(distanceMeters)} m. Bạn có chắc chắn đã tiếp cận nạn nhân và hoàn thành cứu hộ chưa?`
+          : "Xác nhận đội cứu hộ đã tiếp cận và hoàn thành nhiệm vụ này?",
         [
           { text: "Chưa", style: "cancel" },
           {

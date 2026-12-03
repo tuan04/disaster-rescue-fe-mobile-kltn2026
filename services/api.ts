@@ -1,3 +1,4 @@
+import { clearActiveMission } from "@/database";
 import {
   clearTokens,
   getAccessToken,
@@ -69,6 +70,7 @@ const resolvePendingRequests = (newAccessToken: string) => {
 
 const handleSessionExpired = async () => {
   await clearTokens();
+  await clearActiveMission().catch(() => {});
   store.dispatch(logout());
   router.replace("/(auth)/login");
 };

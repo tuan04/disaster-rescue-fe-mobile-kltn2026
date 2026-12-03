@@ -23,6 +23,7 @@ import {
 } from "@/hooks/queries";
 import { getActiveAssignmentByRequestId, getActiveMission as getBackendActiveMission } from "@/services/assignment.service";
 import { getMapPointDetail, getRoute } from "@/services/map.service";
+import { checkIsOnline } from "@/services/network.service";
 import { subscribe } from "@/services/socket";
 import type { RootState } from "@/store";
 import { useQueryClient } from "@tanstack/react-query";
@@ -241,6 +242,10 @@ export function ActiveMissionProvider({ children }: { children: ReactNode }) {
     const now = Date.now();
     if (inFlight.current === id ||
         (lastAttempt.current.id === id && now - lastAttempt.current.time < REROUTE_COOLDOWN_MS)) return;
+    if (!(await checkIsOnline())) {
+      lastAttempt.current = { id, time: now };
+      return;
+    }
     inFlight.current = id;
     lastAttempt.current = { id, time: now };
     setReroutingId(id);
@@ -300,6 +305,7 @@ export function ActiveMissionProvider({ children }: { children: ReactNode }) {
     if (segment < 0) {
       offRouteCountRef.current += 1;
       if (offRouteCountRef.current >= OFF_ROUTE_CONSECUTIVE_COUNT) {
+        offRouteCountRef.current = 0;
         void triggerReroute();
       }
     } else {

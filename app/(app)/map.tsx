@@ -3,25 +3,41 @@ import FieldGroup from "@/components/common/FieldGroup";
 import { FilterBottomSheet } from "@/components/common/FilterBottomSheet";
 import FilterIconButton from "@/components/common/FilterIconButton";
 import ScreenContainer from "@/components/common/ScreenContainer";
+import SearchBar from "@/components/common/SearchBar";
 import MapClusterMarker from "@/components/map/MapClusterMarker";
 import MapPointDetailBottomSheet from "@/components/map/MapPointDetailBottomSheet";
 import MapPointMarker from "@/components/map/MapPointMarker";
 import UserLocationMarker from "@/components/map/UserLocationMarker";
+import LocationSuggestionList from "@/components/sos/LocationSuggestionList";
 import { MAP_STYLE_URL, TIME_OPTIONS } from "@/constants/mapConfig";
 import { useLocation } from "@/hooks/useLocation";
 import { useMapClustering } from "@/hooks/useMapClustering";
 import { useMapPoints } from "@/hooks/useMapPoints";
 import { useRescue } from "@/hooks/useRescue";
+import {
+    resolveAddress,
+    searchGoongAutocomplete,
+} from "@/services/dispatch.service";
 import type { MapPointRes } from "@/types/map";
+import type { GoongPrediction } from "@/types/sos";
 import { Ionicons } from "@expo/vector-icons";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
     Camera,
     type CameraRef,
     Map,
+    Marker,
 } from "@maplibre/maplibre-react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, Pressable, StyleSheet, View } from "react-native";
+import {
+    ActivityIndicator,
+    Animated,
+    Keyboard,
+    Pressable,
+    StyleSheet,
+    View,
+} from "react-native";
+import Toast from "react-native-toast-message";
 import { useTheme } from "@/constants/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -51,6 +67,18 @@ export default function MapScreen() {
 
     const [selectedPointId, setSelectedPointId] = useState<string | null>(null);
     const [zoomLevel] = useState<number>(14);
+
+    // Thanh tìm kiếm địa điểm (Goong Autocomplete)
+    const [searchQuery, setSearchQuery] = useState<string>("");
+    const [suggestions, setSuggestions] = useState<GoongPrediction[]>([]);
+    const [isSearching, setIsSearching] = useState<boolean>(false);
+    const [searchedLocation, setSearchedLocation] = useState<{
+        latitude: number;
+        longitude: number;
+    } | null>(null);
+    const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const searchAbortRef = useRef<AbortController | null>(null);
+    const skipSearchRef = useRef(false);
 
     // User location hook
     const {
@@ -111,8 +139,85 @@ export default function MapScreen() {
     }, []);
 
     const handleMarkerPress = useCallback((point: MapPointRes) => {
+        Keyboard.dismiss();
+        setSuggestions([]);
         setSelectedPointId(point.id);
         detailSheetRef.current?.present();
+    }, []);
+
+    // Debounce tìm kiếm địa chỉ Goong Autocomplete
+    useEffect(() => {
+        if (skipSearchRef.current) {
+            skipSearchRef.current = false;
+            return;
+        }
+
+        if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+        if (searchAbortRef.current) searchAbortRef.current.abort();
+
+        const trimmed = searchQuery.trim();
+        if (trimmed.length < 2) {
+            setSuggestions([]);
+            setIsSearching(false);
+            return;
+        }
+
+        let isCurrent = true;
+        setIsSearching(true);
+
+        searchTimerRef.current = setTimeout(async () => {
+            const controller = new AbortController();
+            searchAbortRef.current = controller;
+            try {
+                const userLoc =
+                    currentLat && currentLng
+                        ? { latitude: currentLat, longitude: currentLng }
+                        : undefined;
+                const results = await searchGoongAutocomplete(
+                    trimmed,
+                    userLoc,
+                    controller.signal,
+                );
+                if (isCurrent) setSuggestions(results);
+            } catch {
+                if (isCurrent) setSuggestions([]);
+            } finally {
+                if (isCurrent) setIsSearching(false);
+            }
+        }, 400);
+
+        return () => {
+            isCurrent = false;
+            if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+            if (searchAbortRef.current) searchAbortRef.current.abort();
+        };
+    }, [searchQuery, currentLat, currentLng]);
+
+    const handleSelectSuggestion = useCallback(async (item: GoongPrediction) => {
+        Keyboard.dismiss();
+        setIsSearching(true);
+        try {
+            const { latitude, longitude, address } = await resolveAddress(
+                item.description,
+            );
+            setSearchedLocation({ latitude, longitude });
+            skipSearchRef.current = true;
+            setSearchQuery(address);
+            setSuggestions([]);
+            cameraRef.current?.flyTo({
+                center: [longitude, latitude],
+                zoom: 16,
+                duration: 700,
+            });
+        } catch {
+            Toast.show({
+                type: "error",
+                text1: "Không thể định vị địa chỉ này",
+                text2: "Vui lòng thử chọn một địa điểm khác.",
+            });
+        } finally {
+            setIsSearching(false);
+        }
     }, []);
 
     if (isLocationLoading) {
@@ -129,6 +234,10 @@ export default function MapScreen() {
                 style={StyleSheet.absoluteFillObject}
                 mapStyle={MAP_STYLE_URL}
                 onRegionDidChange={handleRegionDidChange}
+                onPress={() => {
+                    Keyboard.dismiss();
+                    setSuggestions([]);
+                }}
                 attribution={false}
                 logo={false}
             >
@@ -183,11 +292,51 @@ export default function MapScreen() {
 
                     return null;
                 })}
+
+                {searchedLocation && (
+                    <Marker
+                        id="map-searched-location"
+                        lngLat={[searchedLocation.longitude, searchedLocation.latitude]}
+                        anchor="bottom"
+                    >
+                        <Ionicons
+                            name="location"
+                            size={34}
+                            color={theme.colors.primary}
+                        />
+                    </Marker>
+                )}
             </Map>
+
+            {/* Thanh tìm kiếm địa điểm */}
+            <View
+                className="absolute left-4 right-4 z-20"
+                style={{ top: insets.top + 10 }}
+            >
+                <SearchBar
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                    onClear={() => {
+                        setSearchQuery("");
+                        setSuggestions([]);
+                        setSearchedLocation(null);
+                    }}
+                    placeholder="Tìm kiếm địa điểm, tên đường..."
+                    isLoading={isSearching}
+                />
+                {suggestions.length > 0 && (
+                    <View className="mt-1">
+                        <LocationSuggestionList
+                            suggestions={suggestions}
+                            onSelectSuggestion={handleSelectSuggestion}
+                        />
+                    </View>
+                )}
+            </View>
 
             <View
                 className="absolute right-4 flex-col gap-2.5 z-10"
-                style={{ top: insets.top + 10 }}
+                style={{ top: insets.top + 68 }}
             >
                 <FilterIconButton
                     iconName="funnel"
@@ -271,7 +420,7 @@ export default function MapScreen() {
             {isPointsLoading && (
                 <View
                     className="absolute right-4 bg-white/90 dark:bg-gray-900/90 p-2 rounded-full elevation-4"
-                    style={{ top: insets.top + 120 }}
+                    style={{ top: insets.top + 178 }}
                 >
                     <ActivityIndicator size="small" color={theme.colors.primary} />
                 </View>

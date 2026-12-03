@@ -139,28 +139,19 @@ export default function NotificationItem({
  return (
  <Pressable
  onPress={handlePress}
- className={`relative mb-2 flex-row items-center rounded-xl py-2.5 px-3 border transition-all active:opacity-85 ${
- !isRead
- ? "bg-blue-50/70 dark:bg-sky-950/30 border-blue-200/80 dark:border-sky-800/60 "
- : "bg-surface border-slate-100 dark:border-slate-800/80"
- }`}
+ className="relative flex-row items-center py-3 px-4 active:opacity-70"
  >
  {/* Cột Icon phân loại căn giữa */}
- <View className="mr-2.5 items-center justify-center">
- <View
- className={`h-8 w-8 items-center justify-center rounded-lg border ${config.iconBg}`}
- >
- <Ionicons name={config.iconName} size={17} color={config.iconColor} />
- </View>
+ <View className="mr-3 items-center justify-center">
+ <Ionicons name={config.iconName} size={22} color={config.iconColor} />
  </View>
 
  {/* Nội dung thông báo */}
- <View className="flex-1 pr-5 justify-center">
- {/* Badge phân loại */}
- <View className="flex-row items-center mb-0.5">
- <View className={`rounded px-1.5 py-0.5 border ${config.badgeClass}`}>
+ <View className="flex-1 pr-6 justify-center">
+ {/* Nhãn phân loại + chấm chưa đọc */}
+ <View className="flex-row items-center mb-0.5 gap-1.5">
  <Text
- className={`text-[9px] font-bold uppercase tracking-wider ${
+ className={`text-[10px] font-bold uppercase tracking-wider ${
  type === "SOS" || type === "SOS_ALERT"
  ? "text-red-600 dark:text-red-400"
  : type === "SAFE_ZONE"
@@ -169,19 +160,21 @@ export default function NotificationItem({
  ? "text-orange-600 dark:text-orange-400"
  : type === "WARE_HOUSE"
  ? "text-blue-600 dark:text-blue-400"
- : "text-slate-600 dark:text-slate-400"
+ : "text-slate-500 dark:text-slate-400"
  }`}
  >
  {config.badgeLabel}
  </Text>
- </View>
+ {!isRead && (
+ <View className="h-1.5 w-1.5 rounded-full bg-primary" />
+ )}
  </View>
 
- {/* Nội dung Content (chữ nhỏ, tối đa 2 dòng kèm dấu ...) */}
+ {/* Nội dung Content (tối đa 2 dòng kèm dấu ...) */}
  <Text
  numberOfLines={2}
  ellipsizeMode="tail"
- className={`text-xs leading-4 mb-0.5 ${
+ className={`text-sm leading-5 mb-0.5 ${
  !isRead
  ? "font-semibold text-slate-900 dark:text-white"
  : "font-normal text-slate-600 dark:text-slate-300"
@@ -192,20 +185,20 @@ export default function NotificationItem({
 
  {/* Thời gian: HH:mm - DD/MM/YYYY */}
  <View className="flex-row items-center">
- <Ionicons name="time-outline" size={10} color="#94a3b8" />
- <Text className="ml-1 text-[10px] font-medium text-slate-400 dark:text-slate-500">
+ <Ionicons name="time-outline" size={11} color="#94a3b8" />
+ <Text className="ml-1 text-[11px] font-medium text-slate-400 dark:text-slate-500">
  {formatDateTime(createdAt)}
  </Text>
  </View>
  </View>
 
- {/* Nút Xóa ở góc trên bên phải (Icon 'X') */}
+ {/* Nút Xóa ở góc trên bên phải */}
  <Pressable
  hitSlop={8}
  onPress={() => onDelete(id)}
- className="absolute top-2 right-2 h-5 w-5 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 active:bg-red-50 dark:active:bg-red-950/40"
+ className="absolute top-3 right-3 p-1 active:opacity-60"
  >
- <Ionicons name="close" size={13} color="#94a3b8" />
+ <Ionicons name="close" size={16} color="#94a3b8" />
  </Pressable>
  </Pressable>
  );

@@ -1,4 +1,5 @@
 import CancelMissionModal from "@/components/map/CancelMissionModal";
+import MapPointDetailBottomSheet from "@/components/map/MapPointDetailBottomSheet";
 import { MissionNavigationBottomSheet } from "@/components/map/MissionNavigationBottomSheet";
 import RoutePolyline from "@/components/map/RoutePolyline";
 import RouteHazardLayer from "@/components/map/RouteHazardLayer";
@@ -19,6 +20,7 @@ import type { RootState } from "@/store";
 import { useSelector } from "react-redux";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import type BottomSheet from "@gorhom/bottom-sheet";
+import { type BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
     Camera,
     type CameraRef,
@@ -209,6 +211,13 @@ export default function MissionNavigationScreen() {
     }, [coords, insets.bottom, insets.top]);
 
     const bottomSheetRef = useRef<BottomSheet>(null);
+    const hazardDetailSheetRef = useRef<BottomSheetModal>(null);
+    const [selectedHazardId, setSelectedHazardId] = useState<string | null>(null);
+
+    const handleHazardPress = useCallback((hazardId: string) => {
+        setSelectedHazardId(hazardId);
+        hazardDetailSheetRef.current?.present();
+    }, []);
 
     const targetLat = activeMission?.target_latitude;
     const targetLng = activeMission?.target_longitude;
@@ -239,20 +248,15 @@ export default function MissionNavigationScreen() {
         );
     }, [currentLat, currentLng, targetLat, targetLng]);
 
-    const canComplete = useMemo(() => {
-        return (
-            distanceToTarget <= 50 ||
-            (remainingRouteGeoJSON != null && remainingDistance <= 50) ||
-            navProgress.currentStep?.maneuver === "arrive" ||
-            navProgress.primaryManeuver?.actionText === "Đến nơi"
-        );
-    }, [
-        distanceToTarget,
-        remainingRouteGeoJSON,
-        remainingDistance,
-        navProgress.currentStep?.maneuver,
-        navProgress.primaryManeuver?.actionText,
-    ]);
+    const effectiveDistanceToTarget = useMemo(() => {
+        if (remainingRouteGeoJSON != null && remainingDistance > 0) {
+            return remainingDistance;
+        }
+        return distanceToTarget;
+    }, [distanceToTarget, remainingRouteGeoJSON, remainingDistance]);
+
+    // 3 vùng hoàn thành: <= 100m bình thường, 100m–300m hiện cảnh báo xác nhận, > 300m khóa nút
+    const canComplete = effectiveDistanceToTarget <= 300;
 
     // Gọi điện thoại cho nạn nhân
     const handleCallReporter = useCallback(() => {
@@ -303,7 +307,10 @@ export default function MissionNavigationScreen() {
                 />
 
                 {/* 2. Vùng nguy hiểm & Icon hiểm họa dọc hành lang */}
-                <RouteHazardLayer hazards={activeRoute?.hazards} />
+                <RouteHazardLayer
+                    hazards={activeRoute?.hazards}
+                    onHazardPress={handleHazardPress}
+                />
 
                 {/* 3. Vị trí Đội cứu hộ (với la bàn & vệt sáng hình quạt) */}
                 <UserLocationMarker
@@ -460,17 +467,19 @@ export default function MissionNavigationScreen() {
                 displayContent={displayContent}
                 displayEmergencyLevel={displayEmergencyLevel}
                 displayPhone={displayPhone}
-                distanceToTarget={
-                    remainingDistance > 0 && remainingDistance < distanceToTarget
-                        ? remainingDistance
-                        : distanceToTarget
-                }
+                distanceToTarget={effectiveDistanceToTarget}
                 canComplete={canComplete}
                 canManageMission={isTeamLeader}
                 isCompleting={isCompleting}
                 isCanceling={isCanceling}
                 onCancelMission={handleOpenCancelModal}
-                onCompleteMission={() => handleCompleteMission(activeMission?.id)}
+                onCompleteMission={() =>
+                    handleCompleteMission(
+                        activeMission?.id,
+                        undefined,
+                        effectiveDistanceToTarget,
+                    )
+                }
                 onCallReporter={handleCallReporter}
             />
 
@@ -479,6 +488,12 @@ export default function MissionNavigationScreen() {
                 loading={isCanceling}
                 onDismiss={handleCloseCancelModal}
                 onConfirm={handleConfirmCancel}
+            />
+
+            <MapPointDetailBottomSheet
+                ref={hazardDetailSheetRef}
+                pointId={selectedHazardId}
+                onDismiss={() => setSelectedHazardId(null)}
             />
         </ScreenContainer>
     );
