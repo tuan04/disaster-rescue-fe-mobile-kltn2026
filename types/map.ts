@@ -65,6 +65,7 @@ export type MapPointRes =
 export interface HazardDetailRes {
   id: string;
   hazardType: HazardType;
+  reporterPhone?: string | null;
   description: string;
   imageUrls: string[] | null;
   status: HazardStatus;
@@ -72,11 +73,12 @@ export interface HazardDetailRes {
 
 export interface CreateHazardReportPayload {
   hazardType: HazardType;
+  reporterPhone: string;
   description?: string;
   address: string;
   latitude: number;
   longitude: number;
-  images?: any[];
+  images: any[];
 }
 
 export interface SosDetailRes {

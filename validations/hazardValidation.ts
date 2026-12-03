@@ -9,6 +9,14 @@ export const hazardReportSchema = yup.object({
       "Vui lòng chọn loại hiểm họa",
     )
     .required("Vui lòng chọn loại hiểm họa"),
+  reporterPhone: yup
+    .string()
+    .trim()
+    .required("Vui lòng nhập số điện thoại liên hệ")
+    .matches(
+      /^0\d{9}$/,
+      "Số điện thoại không hợp lệ (gồm 10 chữ số bắt đầu bằng 0)",
+    ),
   address: yup.string().optional(),
   latitude: yup
     .number()

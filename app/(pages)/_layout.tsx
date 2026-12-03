@@ -7,6 +7,7 @@ export default function PagesLayout() {
       <Stack.Screen name="sos-request" />
       <Stack.Screen name="sos-point" />
       <Stack.Screen name="hazard-point" />
+      <Stack.Screen name="create-hazard" />
       <Stack.Screen name="safe-point" />
       <Stack.Screen name="warehouse-point" />
       <Stack.Screen name="mission-navigation" />

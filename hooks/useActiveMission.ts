@@ -60,7 +60,7 @@ export function ActiveMissionProvider({ children }: { children: ReactNode }) {
 
   const auth = useSelector((state: RootState) => state.auth);
   const isAuthenticated = auth?.isAuthenticated;
-  const canSyncTeam = isAuthenticated && (auth.user?.role === "RESCUER" || auth.user?.role === "LEADER");
+  const canSyncTeam = Boolean(isAuthenticated);
   const { data: myTeam } = useMyActiveTeamQuery({ enabled: canSyncTeam });
   const teamId = canSyncTeam ? myTeam?.id : undefined;
   const currentTeamRef = useRef(teamId);
@@ -263,8 +263,7 @@ export function ActiveMissionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (
       !activeMission ||
-      !teamId ||
-      (activeMission.campaign_team_id && activeMission.campaign_team_id !== teamId) ||
+      (teamId && activeMission.campaign_team_id && activeMission.campaign_team_id !== teamId) ||
       effectiveLat == null ||
       effectiveLng == null ||
       inFlight.current === activeMission.id

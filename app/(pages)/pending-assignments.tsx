@@ -17,7 +17,7 @@ import {
   rejectAssignedRescue,
 } from "@/services/assignment.service";
 import { getRoute } from "@/services/map.service";
-import type { RootState } from "@/store";
+import { store, type RootState } from "@/store";
 import type { EmergencyLevel, MapPointDetailRes } from "@/types/map";
 import { Ionicons } from "@expo/vector-icons";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
@@ -211,23 +211,34 @@ export default function PendingAssignmentsScreen() {
         queryKey: ["mapPoints"],
       });
 
+      // Đọc tọa độ GPS mới nhất trực tiếp từ store (tránh stale closure sau refreshLocation)
+      const latestLoc = store.getState().location;
+      const routeLat =
+        latestLoc.isRealLocation && latestLoc.coords?.latitude
+          ? latestLoc.coords.latitude
+          : isRealLocation
+            ? coords?.latitude
+            : 0;
+      const routeLng =
+        latestLoc.isRealLocation && latestLoc.coords?.longitude
+          ? latestLoc.coords.longitude
+          : isRealLocation
+            ? coords?.longitude
+            : 0;
+
       // Tính lộ trình dẫn đường đến hiện trường (chỉ dùng tọa độ GPS thật)
       let routeData = null;
-      if (isRealLocation && coords?.latitude && coords?.longitude) {
+      if (routeLat && routeLng) {
         try {
-          routeData = await getRoute(
-            coords.latitude,
-            coords.longitude,
-            assignment.requestId,
-          );
+          routeData = await getRoute(routeLat, routeLng, assignment.requestId);
         } catch (routeErr) {
           console.warn("[pending-assignments] Lỗi tính lộ trình:", routeErr);
         }
       }
 
-      // Lưu ca cứu hộ vào SQLite để hỗ trợ offline và load tức thì trên màn hình dẫn đường
+      // Lưu ca cứu hộ vào SQLite + cập nhật ngay React Query cache trước khi chuyển màn hình
       try {
-        await saveActiveMission({
+        const savedMission = await saveActiveMission({
           id: assignment.id,
           requestId: assignment.requestId,
           campaignTeamId: assignment.campaignTeamId,
@@ -238,7 +249,12 @@ export default function PendingAssignmentsScreen() {
             item.pointType === "SOS" ? item.detail.reporterPhone : null,
           routeData,
         });
-        queryClient.invalidateQueries({ queryKey: assignmentQueryKeys.localActive });
+        if (savedMission) {
+          queryClient.setQueryData(assignmentQueryKeys.localActive, savedMission);
+        }
+        await queryClient.invalidateQueries({
+          queryKey: assignmentQueryKeys.localActive,
+        });
       } catch (e) {
         console.warn("[pending-assignments] Lỗi lưu SQLite active mission:", e);
       }

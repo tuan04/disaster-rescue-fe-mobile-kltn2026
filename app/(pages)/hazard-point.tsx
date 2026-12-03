@@ -2,7 +2,6 @@ import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import SearchBar from "@/components/common/SearchBar";
 import FilterPills from "@/components/common/FilterPills";
-import CreateHazardBottomSheet from "@/components/map/CreateHazardBottomSheet";
 import HazardPointItem from "@/components/map/HazardPointItem";
 import MapPointDetailBottomSheet from "@/components/map/MapPointDetailBottomSheet";
 import { hazardTypeLabel } from "@/constants/mapPointLables";
@@ -23,8 +22,6 @@ import {
  Text,
  View
 } from "react-native";
-import { useSelector } from "react-redux";
-import { RootState } from "@/store";
 
 const HAZARD_TYPE_OPTIONS: Array<{ key: HazardType | "ALL"; label: string }> = [
  { key: "ALL", label: "Tất cả" },
@@ -39,7 +36,6 @@ export default function HazardPointScreen() {
  const coords = useUserCoordinates();
  const params = useLocalSearchParams<{ pointId?: string }>();
  const detailSheetRef = useRef<BottomSheetModal>(null);
- const addHazardSheetRef = useRef<BottomSheetModal>(null);
  const [selectedPointId, setSelectedPointId] = useState<string | null>(
  params.pointId || null,
  );
@@ -196,7 +192,7 @@ export default function HazardPointScreen() {
 
  {/* Floating Add Hazard Button */}
  <Pressable
- onPress={() => addHazardSheetRef.current?.present()}
+ onPress={() => router.push("/(pages)/create-hazard")}
  style={{
  position: "absolute",
  bottom: 24,
@@ -217,14 +213,6 @@ export default function HazardPointScreen() {
  ref={detailSheetRef}
  pointId={selectedPointId}
  onDismiss={() => setSelectedPointId(null)}
- />
-
- {/* Create Hazard Bottom Sheet */}
- <CreateHazardBottomSheet
- ref={addHazardSheetRef}
- onSuccess={() => {
- refetch();
- }}
  />
  </ScreenContainer>
  );

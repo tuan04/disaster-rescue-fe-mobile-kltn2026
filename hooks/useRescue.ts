@@ -13,7 +13,7 @@ import {
   completeAssignment,
 } from "@/services/assignment.service";
 import { getRoute } from "@/services/map.service";
-import type { RootState } from "@/store";
+import { store, type RootState } from "@/store";
 import type { MapPointDetailRes } from "@/types/map";
 import type { TeamResponse } from "@/types/rescueTeam";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
@@ -53,9 +53,7 @@ export function useRescue(props: UseRescueProps = {}) {
   const router = useRouter();
   const user = useSelector((state: RootState) => state.auth?.user);
   const isAuthenticated = useSelector((state: RootState) => state.auth?.isAuthenticated);
-  const canQueryTeam = Boolean(
-    isAuthenticated && (user?.role === "RESCUER" || user?.role === "LEADER"),
-  );
+  const canQueryTeam = Boolean(isAuthenticated);
   const { data: myTeam } = useMyActiveTeamQuery({ enabled: canQueryTeam });
   const { data: activeMission } = useLocalActiveMissionQuery();
 
@@ -85,18 +83,29 @@ export function useRescue(props: UseRescueProps = {}) {
       queryClient.invalidateQueries({ queryKey: ["mapPointDetail", pointId] });
       detailSheetRef?.current?.dismiss();
 
+      // Đọc tọa độ GPS mới nhất trực tiếp từ store để tránh stale closure sau refreshLocation()
+      const latestLoc = store.getState().location;
+      const routeLat =
+        latestLoc.isRealLocation && latestLoc.coords?.latitude
+          ? latestLoc.coords.latitude
+          : currentLat;
+      const routeLng =
+        latestLoc.isRealLocation && latestLoc.coords?.longitude
+          ? latestLoc.coords.longitude
+          : currentLng;
+
       let routeData = null;
-      if (currentLat && currentLng) {
+      if (routeLat && routeLng) {
         try {
-          routeData = await getRoute(currentLat, currentLng, requestId);
+          routeData = await getRoute(routeLat, routeLng, requestId);
         } catch (routeErr) {
           console.warn("[useRescue] Lỗi tính lộ trình:", routeErr);
         }
       }
 
-      // Lưu trạng thái và tuyến đường vào SQLite để offline/reload không bị mất
+      // Lưu trạng thái và tuyến đường vào SQLite + cập nhật ngay React Query cache trước khi mở màn hình dẫn đường
       try {
-        await saveActiveMission({
+        const savedMission = await saveActiveMission({
           id: res?.data?.id,
           campaignTeamId: res.data.campaignTeamId,
           requestId,
@@ -107,7 +116,13 @@ export function useRescue(props: UseRescueProps = {}) {
             detail.pointType === "SOS" ? detail.detail.reporterPhone : null,
           routeData,
         });
-        queryClient.invalidateQueries({
+        if (savedMission) {
+          queryClient.setQueryData<ActiveMissionParsed | null>(
+            assignmentQueryKeys.localActive,
+            savedMission,
+          );
+        }
+        await queryClient.invalidateQueries({
           queryKey: assignmentQueryKeys.localActive,
         });
       } catch (e) {
