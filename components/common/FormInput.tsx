@@ -65,7 +65,13 @@ function FormInput<TFieldValues extends FieldValues>({
       name={name}
       render={({ field: { value, onChange, onBlur } }) => {
         const hasError = Boolean(error);
-        const currentLength = typeof value === "string" ? value.length : 0;
+        const stringValue =
+          typeof value === "string"
+            ? value
+            : typeof value === "number" && !Number.isNaN(value)
+              ? String(value)
+              : "";
+        const currentLength = stringValue.length;
 
         return (
           <View className={wrapperClassName}>
@@ -113,7 +119,7 @@ function FormInput<TFieldValues extends FieldValues>({
               ) : null}
 
               <TextInput
-                value={typeof value === "string" ? value : ""}
+                value={stringValue}
                 onChangeText={(text) =>
                   onChange(formatValue ? formatValue(text) : text)
                 }

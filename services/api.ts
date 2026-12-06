@@ -1,4 +1,5 @@
 import { clearActiveMission } from "@/database";
+import { getDeviceId } from "@/helpers/deviceId";
 import {
   clearTokens,
   getAccessToken,
@@ -156,6 +157,11 @@ api.interceptors.request.use(
       // Chỉ gắn header khi thực sự có token và object headers đã được khởi tạo.
       if (token && config.headers) {
         config.headers.Authorization = `Bearer ${token}`;
+      }
+
+      const deviceId = await getDeviceId();
+      if (deviceId && config.headers) {
+        config.headers["X-Device-Id"] = deviceId;
       }
     } catch (error) {
       console.error("Error fetching token from SecureStore:", error);

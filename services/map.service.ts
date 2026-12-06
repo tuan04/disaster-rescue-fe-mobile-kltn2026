@@ -1,11 +1,12 @@
 import {
+  HazardDetailRes,
   MapPointDetailRes,
   MapPointFilterRequest,
   MapPointRes,
   RouteResponse,
 } from "../types/map";
 
-import { get } from "./api";
+import { patch, get, post } from "./api";
 
 type MapPointArrayFilterKey = Exclude<
   keyof MapPointFilterRequest,
@@ -54,6 +55,26 @@ export const getMapPointDetail = async (
   id: string,
 ): Promise<MapPointDetailRes> => {
   const response = await get<MapPointDetailRes>(`/map-points/${id}`);
+  return response.data;
+};
+
+export const voteHazardResolved = async (
+  id: string,
+): Promise<HazardDetailRes> => {
+  const response = await post<HazardDetailRes>(
+    `/map-points/hazard-reports/${id}/resolve-votes`,
+  );
+  return response.data;
+};
+
+export const resolveHazardReport = async (
+  id: string,
+  payload?: { latitude: number; longitude: number },
+): Promise<HazardDetailRes> => {
+  const response = await patch<HazardDetailRes>(
+    `/map-points/hazard-reports/${id}/resolve`,
+    payload,
+  );
   return response.data;
 };
 

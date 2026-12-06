@@ -238,6 +238,8 @@ export default function MapScreen() {
                     Keyboard.dismiss();
                     setSuggestions([]);
                 }}
+                compass={true}
+                compassPosition={{ bottom: 24, left: 16 }}
                 attribution={false}
                 logo={false}
             >

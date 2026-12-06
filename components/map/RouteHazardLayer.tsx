@@ -1,4 +1,5 @@
 import { hazardIconMeta, HAZARD_DANGER_RADIUS } from "@/constants/mapPointMeta";
+import { createCircleGeoJsonFeature } from "@/helpers/route";
 import type { RouteHazardDto } from "@/types/map";
 import { Ionicons } from "@expo/vector-icons";
 import { GeoJSONSource, Layer, Marker } from "@maplibre/maplibre-react-native";
@@ -10,42 +11,13 @@ export interface RouteHazardLayerProps {
  onHazardPress?: (hazardId: string) => void;
 }
 
-function createCircleFeature(
- lng: number,
- lat: number,
- radiusInMeters: number,
- points: number = 32
-) {
- const km = radiusInMeters / 1000;
- const coords: [number, number][] = [];
- const distanceX = km / (111.32 * Math.cos((lat * Math.PI) / 180));
- const distanceY = km / 110.574;
-
- for (let i = 0; i < points; i++) {
- const theta = (i / points) * (2 * Math.PI);
- const x = distanceX * Math.cos(theta);
- const y = distanceY * Math.sin(theta);
- coords.push([lng + x, lat + y]);
- }
- coords.push(coords[0]);
-
- return {
- type: "Feature" as const,
- geometry: {
- type: "Polygon" as const,
- coordinates: [coords],
- },
- properties: {},
- };
-}
-
 function RouteHazardLayer({ hazards, onHazardPress }: RouteHazardLayerProps) {
  const circlesGeoJSON = useMemo(() => {
  if (!hazards || hazards.length === 0) return null;
 
  const features = hazards.map((h) => {
- const radius = HAZARD_DANGER_RADIUS[h.hazardType] || 50;
- return createCircleFeature(h.longitude, h.latitude, radius);
+ const radius = h.radiusMeters ?? HAZARD_DANGER_RADIUS[h.hazardType] ?? 50;
+ return createCircleGeoJsonFeature(h.longitude, h.latitude, radius);
  });
 
  return {

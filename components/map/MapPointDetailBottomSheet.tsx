@@ -9,7 +9,16 @@ import {
   rescueStatusLabel,
   safePointTypeLabel,
 } from "@/constants/mapPointLables";
-import { useMapPointDetailQuery, useMyActiveTeamQuery } from "@/hooks/queries";
+import { HAZARD_DANGER_RADIUS } from "@/constants/mapPointMeta";
+import { calculateDistanceMeters } from "@/helpers/route";
+import {
+  useMapPointDetailQuery,
+  useMyActiveTeamQuery,
+  useResolveHazardReportMutation,
+  useVoteHazardResolvedMutation,
+} from "@/hooks/queries";
+import { useLocation } from "@/hooks/useLocation";
+import Toast from "react-native-toast-message";
 import type { RootState } from "@/store";
 import type { MapPointDetailRes } from "@/types/map";
 import { Ionicons } from "@expo/vector-icons";
@@ -23,6 +32,7 @@ import { makePhoneCall } from "@/helpers/phone";
 import React, { useCallback, useMemo } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Pressable,
   Text,
@@ -31,6 +41,8 @@ import {
 import { useTheme } from "@/constants/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
+
+const LEADER_OBSERVATION_BUFFER_METERS = 150;
 
 export interface MapPointDetailBottomSheetProps {
   pointId: string | null;
@@ -73,6 +85,52 @@ export const MapPointDetailBottomSheet = React.forwardRef<
     isError,
     refetch,
   } = useMapPointDetailQuery(pointId);
+  const { coords, isRealLocation } = useLocation();
+  const voteHazardMutation = useVoteHazardResolvedMutation();
+  const resolveHazardMutation = useResolveHazardReportMutation();
+
+  const handleVoteHazardResolved = async (hazardId: string) => {
+    try {
+      await voteHazardMutation.mutateAsync(hazardId);
+    } catch (error: any) {
+      Toast.show({
+        type: "error",
+        text1: "Không thể gửi xác nhận",
+        text2: error?.message || "Vui lòng thử lại sau.",
+      });
+    }
+  };
+
+  const handleLeaderResolveHazard = (hazardId: string) => {
+    if (!isRealLocation || !coords) return;
+    const { latitude, longitude } = coords;
+    Alert.alert(
+      "Xác nhận đã khắc phục",
+      "Xác nhận điểm nguy hiểm này hiện đã an toàn để xóa cảnh báo khỏi bản đồ?",
+      [
+        { text: "Hủy", style: "cancel" },
+        {
+          text: "Xác nhận",
+          onPress: async () => {
+            try {
+              await resolveHazardMutation.mutateAsync({
+                hazardId,
+                latitude,
+                longitude,
+              });
+              handleClose();
+            } catch (error: any) {
+              Toast.show({
+                type: "error",
+                text1: "Không thể cập nhật trạng thái",
+                text2: error?.message || "Vui lòng thử lại khi lại gần điểm nguy hiểm.",
+              });
+            }
+          },
+        },
+      ],
+    );
+  };
 
   const renderBackdrop = useCallback(
     (props: BottomSheetBackdropProps) => (
@@ -162,6 +220,18 @@ export const MapPointDetailBottomSheet = React.forwardRef<
                       ? "Đã hủy"
                       : data.detail.status
               }
+            />
+            <SheetDetailRow
+              label="Bán kính ảnh hưởng"
+              value={
+                data.detail.radiusMeters != null
+                  ? `${data.detail.radiusMeters} m`
+                  : undefined
+              }
+            />
+            <SheetDetailRow
+              label="Xác nhận hết nguy hiểm"
+              value={`${data.detail.resolveVoteCount ?? 0} lượt từ cộng đồng`}
             />
             <SheetDetailRow label="Mô tả" value={data.detail.description} />
             {data.detail.imageUrls && data.detail.imageUrls.length > 0 && (
@@ -281,43 +351,133 @@ export const MapPointDetailBottomSheet = React.forwardRef<
             const showRescueButton = detail.pointType === "SOS" && isApprovedLeader;
             const canRescue = showRescueButton && isPending && !isAccepting;
 
-            if (!phone && !showRescueButton) return null;
+            const isActiveHazard =
+              detail.pointType === "HAZARD" && detail.detail.status === "ACTIVE";
+            const hazardRadius =
+              detail.pointType === "HAZARD"
+                ? (detail.detail.radiusMeters ??
+                  HAZARD_DANGER_RADIUS[detail.detail.hazardType] ??
+                  50)
+                : 0;
+            const maxLeaderConfirmMeters =
+              hazardRadius + LEADER_OBSERVATION_BUFFER_METERS;
+            const distanceToHazard =
+              isActiveHazard && isRealLocation && coords
+                ? calculateDistanceMeters(
+                    coords.latitude,
+                    coords.longitude,
+                    detail.latitude,
+                    detail.longitude,
+                  )
+                : null;
+            const canLeaderResolveDirectly =
+              isActiveHazard &&
+              isApprovedLeader &&
+              distanceToHazard !== null &&
+              distanceToHazard <= maxLeaderConfirmMeters;
+
+            const showHazardVoteButton = isActiveHazard && !canLeaderResolveDirectly;
+            const hasVotedResolved =
+              detail.pointType === "HAZARD" && Boolean(detail.detail.hasVotedResolved);
+
+            if (!phone && !showRescueButton && !isActiveHazard) return null;
 
             return (
-              <View className="mt-6 flex-row gap-3">
-                {showRescueButton && (
-                  <Button
-                    title={
-                      isPending
-                        ? "Cứu hộ"
-                        : rescueStatusLabel[detail.detail.status] || detail.detail.status
-                    }
-                    onPress={() => canRescue && onRescue?.(detail)}
-                    disabled={!canRescue}
-                    loading={isAccepting}
-                    variant="primary"
-                    icon={({ size, color }) => (
-                      <Ionicons
-                        name="shield-checkmark-outline"
-                        size={size}
-                        color={color}
-                      />
-                    )}
-                    className="flex-1"
-                  />
+              <View className="mt-6">
+                {isActiveHazard && isApprovedLeader && !canLeaderResolveDirectly && (
+                  <Text className="mb-2 text-center text-xs text-text-muted">
+                    {distanceToHazard !== null
+                      ? `Cần ở gần điểm nguy hiểm ${maxLeaderConfirmMeters}m để xác nhận an toàn trực tiếp`
+                      : "Chưa có tín hiệu GPS thực tế để xác nhận khắc phục trực tiếp."}
+                  </Text>
                 )}
 
-                {phone && (
-                  <Button
-                    title="Gọi điện"
-                    onPress={() => handleCallPhone(phone)}
-                    variant="success"
-                    icon={({ size, color }) => (
-                      <Ionicons name="call-outline" size={size} color={color} />
-                    )}
-                    className="flex-1"
-                  />
-                )}
+                <View className="flex-row gap-3">
+                  {canLeaderResolveDirectly && (
+                    <Button
+                      title="Xác nhận đã an toàn"
+                      onPress={() =>
+                        !resolveHazardMutation.isPending &&
+                        handleLeaderResolveHazard(detail.id)
+                      }
+                      disabled={resolveHazardMutation.isPending}
+                      loading={resolveHazardMutation.isPending}
+                      variant="primary"
+                      icon={({ size, color }) => (
+                        <Ionicons
+                          name="shield-checkmark-outline"
+                          size={size}
+                          color={color}
+                        />
+                      )}
+                      className="flex-1"
+                    />
+                  )}
+
+                  {showHazardVoteButton && (
+                    <Button
+                      title={
+                        hasVotedResolved
+                          ? "Bạn đã báo hết nguy hiểm"
+                          : "Báo đã hết nguy hiểm"
+                      }
+                      onPress={() =>
+                        !hasVotedResolved &&
+                        !voteHazardMutation.isPending &&
+                        handleVoteHazardResolved(detail.id)
+                      }
+                      disabled={hasVotedResolved || voteHazardMutation.isPending}
+                      loading={voteHazardMutation.isPending}
+                      variant="success"
+                      icon={({ size, color }) => (
+                        <Ionicons
+                          name={
+                            hasVotedResolved
+                              ? "checkmark-circle"
+                              : "checkmark-done-outline"
+                          }
+                          size={size}
+                          color={color}
+                        />
+                      )}
+                      className="flex-1"
+                    />
+                  )}
+
+                  {showRescueButton && (
+                    <Button
+                      title={
+                        isPending
+                          ? "Cứu hộ"
+                          : rescueStatusLabel[detail.detail.status] || detail.detail.status
+                      }
+                      onPress={() => canRescue && onRescue?.(detail)}
+                      disabled={!canRescue}
+                      loading={isAccepting}
+                      variant="primary"
+                      icon={({ size, color }) => (
+                        <Ionicons
+                          name="shield-checkmark-outline"
+                          size={size}
+                          color={color}
+                        />
+                      )}
+                      className="flex-1"
+                    />
+                  )}
+
+                  {phone && (
+                    <Button
+                      title="Gọi điện"
+                      onPress={() => handleCallPhone(phone)}
+                      variant="success"
+                      icon={({ size, color }) => (
+                        <Ionicons name="call-outline" size={size} color={color} />
+                      )}
+                      className="flex-1"
+                    />
+                  )}
+                </View>
               </View>
             );
           })()}

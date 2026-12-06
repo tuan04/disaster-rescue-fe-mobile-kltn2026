@@ -142,7 +142,7 @@ export function useTeamLocationTracking({
     const now = Date.now();
     const lastCoords = lastSentCoordsRef.current;
     const timeElapsed = now - lastSentTimeRef.current;
-    const MIN_SEND_INTERVAL = 10000; // Giãn cách tối thiểu 5s giữa các lần gửi HTTP
+    const MIN_SEND_INTERVAL = 5000; // Giãn cách tối thiểu 5s giữa các lần gửi HTTP khi di chuyển
 
     let shouldSend = false;
 
