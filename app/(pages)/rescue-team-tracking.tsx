@@ -1,14 +1,16 @@
 import ScreenContainer from "@/components/common/ScreenContainer";
 import RescueTeamMarker from "@/components/map/RescueTeamMarker";
+import RescueTrackingBottomSheet from "@/components/map/RescueTrackingBottomSheet";
 import RoutePolyline from "@/components/map/RoutePolyline";
 import RouteHazardLayer from "@/components/map/RouteHazardLayer";
-import SheetDetailRow from "@/components/map/SheetDetailRow";
 import TargetPointMarker from "@/components/map/TargetPointMarker";
 import { MAP_STYLE_URL } from "@/constants/mapConfig";
+import { useRescueChatBubble } from "@/contexts/RescueChatBubbleContext";
 import { makePhoneCall } from "@/helpers/phone";
 import { getCoordinatesBounds } from "@/helpers/route";
 import { useRescueTracking } from "@/hooks/useRescueTracking";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import BottomSheet from "@gorhom/bottom-sheet";
 import {
   Camera,
   type CameraRef,
@@ -18,20 +20,21 @@ import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
-  Image,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
-  View,
 } from "react-native";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-const vehicleIcon = require("@/assets/map-icons/sos_transportation.png");
 
 export default function RescueTeamTrackingScreen() {
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraRef>(null);
+  const trackingSheetRef = useRef<BottomSheet>(null);
+  const {
+    activateAndOpenChat,
+    syncActiveSessionTitle,
+    unreadCount: chatUnreadCount,
+  } = useRescueChatBubble();
 
   // Nhận params từ router: requestId, targetLat, targetLng
   const params = useLocalSearchParams<{
@@ -265,11 +268,23 @@ export default function RescueTeamTrackingScreen() {
     (isLoading ? "Đang tải dữ liệu..." : "Đang tìm đội cứu hộ gần nhất...");
   const leaderPhone = assignment?.leaderPhone || "";
 
+  useEffect(() => {
+    if (!isWaitingForTeam && requestId && assignment?.assignedTeamName) {
+      syncActiveSessionTitle(requestId, assignment.assignedTeamName);
+    }
+  }, [isWaitingForTeam, requestId, assignment?.assignedTeamName, syncActiveSessionTitle]);
+
+  const handleOpenChat = useCallback(() => {
+    if (!requestId || isWaitingForTeam) return;
+    activateAndOpenChat(requestId, assignment?.assignedTeamName || "Đội cứu hộ");
+  }, [requestId, isWaitingForTeam, assignment?.assignedTeamName, activateAndOpenChat]);
+
   return (
     <ScreenContainer isEdgeToEdge={true} className="flex-1 bg-slate-100 dark:bg-slate-900">
       <Map
         style={StyleSheet.absoluteFillObject}
         mapStyle={MAP_STYLE_URL}
+        compass={false}
         attribution={false}
         logo={false}
         onTouchMove={() => {
@@ -327,87 +342,38 @@ export default function RescueTeamTrackingScreen() {
         </Pressable>
       </View>
 
-      <View
-        pointerEvents="box-none"
-        className="absolute left-3 right-3 z-30"
-        style={{ bottom: insets.bottom + 8 }}
-      >
-        {!isFollowingTeam && (
-          <View pointerEvents="box-none" className="items-end mb-2.5 mr-1">
-            <Pressable
-              onPress={handleRecenter}
-              className="h-11 w-11 items-center justify-center rounded-full bg-secondary active:opacity-85"
-            >
-              <MaterialCommunityIcons name="crosshairs-gps" size={22} color="#ffffff" />
-            </Pressable>
-          </View>
-        )}
-
-        <View className="rounded-md bg-white dark:bg-slate-900 overflow-hidden border border-slate-100 dark:border-slate-800">
-          {isWaitingForTeam ? (
-            <View className="flex-row items-center px-3 py-3">
-              <Image
-                source={vehicleIcon}
-                className="w-10 h-10 mr-3"
-                resizeMode="contain"
-              />
-              <Text className="text-lg font-semibold text-slate-800 dark:text-slate-100">
-                Đang tìm đội cứu hộ...
-              </Text>
-            </View>
-          ) : (
-            <>
-              <View className="bg-slate-50 dark:bg-slate-800/80 px-4 py-3 border-slate-100 dark:border-slate-800">
-                <View className="flex-row items-start justify-between">
-                  <Text className="text-sm font-bold text-slate-900 dark:text-slate-100 flex-1 pr-3 leading-snug">
-                    Đội cứu hộ đang trên đường tới
-                  </Text>
-                  <View className="items-end shrink-0">
-                    <Text className="text-sm font-extrabold text-blue-600 dark:text-blue-400">
-                      {durationText}
-                    </Text>
-                    <Text className="text-xs font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-                      {distanceText || "--"}
-                    </Text>
-                  </View>
-                </View>
-              </View>
-
-              <View className="px-4 py-1">
-                <SheetDetailRow label="Đội" value={teamName} />
-                <SheetDetailRow
-                  label="Đội trưởng"
-                  value={assignment?.leaderName || "Chưa cập nhật"}
-                />
-                <SheetDetailRow
-                  label="Số điện thoại"
-                  value={leaderPhone || "Chưa cập nhật"}
-                />
-              </View>
-
-              <View className="flex-row items-center px-4 pb-4 pt-2">
-                <TextInput
-                  editable={false}
-                  pointerEvents="none"
-                  placeholder="Nhập tin nhắn..."
-                  placeholderTextColor="#94a3b8"
-                  className="flex-1 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 px-3.5 py-2.5 rounded-md border border-slate-200 dark:border-slate-700 text-sm"
-                />
-                <Pressable
-                  onPress={handleCallLeader}
-                  disabled={!leaderPhone}
-                  className={`ml-2.5 h-10 w-10 items-center justify-center rounded-md ${leaderPhone
-                    ? "bg-emerald-500 active:bg-emerald-600"
-                    : "bg-slate-300 dark:bg-slate-700 opacity-60"
-                    }`}
-                >
-                  <Ionicons name="call" size={18} color="#ffffff" />
-                </Pressable>
-              </View>
-            </>
-          )}
+      {!isFollowingTeam && (
+        <View
+          pointerEvents="box-none"
+          className="absolute right-4 z-40"
+          style={{
+            bottom:
+              (isWaitingForTeam
+                ? 76 + (insets.bottom > 0 ? insets.bottom : 12)
+                : 255 + (insets.bottom > 0 ? insets.bottom : 16)) + 12,
+          }}
+        >
+          <Pressable
+            onPress={handleRecenter}
+            className="h-11 w-11 items-center justify-center rounded-full bg-secondary shadow-md active:opacity-85"
+          >
+            <MaterialCommunityIcons name="crosshairs-gps" size={22} color="#ffffff" />
+          </Pressable>
         </View>
-      </View>
+      )}
+
+      <RescueTrackingBottomSheet
+        ref={trackingSheetRef}
+        isWaitingForTeam={isWaitingForTeam}
+        teamName={teamName}
+        leaderName={assignment?.leaderName}
+        leaderPhone={leaderPhone}
+        durationText={durationText}
+        distanceText={distanceText}
+        onCallLeader={handleCallLeader}
+        onOpenChat={!isWaitingForTeam && requestId ? handleOpenChat : undefined}
+        unreadChatCount={chatUnreadCount}
+      />
     </ScreenContainer>
   );
 }

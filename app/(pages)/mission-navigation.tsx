@@ -27,6 +27,9 @@ import {
     Map,
 } from "@maplibre/maplibre-react-native";
 import { makePhoneCall } from "@/helpers/phone";
+import { subscribe } from "@/services/socket";
+import type { RescueChatMessage } from "@/types/chat";
+import { router, usePathname } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     ActivityIndicator,
@@ -91,6 +94,42 @@ export default function MissionNavigationScreen() {
     } = useRescue();
 
     const [isCancelModalVisible, setIsCancelModalVisible] = useState<boolean>(false);
+    const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
+    const pathname = usePathname();
+    const pathnameRef = useRef(pathname);
+    pathnameRef.current = pathname;
+
+    const activeRequestId = activeMission?.request_id;
+    useEffect(() => {
+        setUnreadChatCount(0);
+    }, [activeRequestId]);
+
+    useEffect(() => {
+        if (!activeRequestId) return;
+        const myKey = authUser?.id ? `user:${authUser.id}` : null;
+        return subscribe<RescueChatMessage>(
+            `/topic/rescue-chat/${activeRequestId}`,
+            (incoming) => {
+                if (!incoming?.id) return;
+                if (myKey && incoming.senderKey === myKey) return;
+                if (!pathnameRef.current.includes("rescue-chat")) {
+                    setUnreadChatCount((prev) => prev + 1);
+                }
+            },
+        );
+    }, [activeRequestId, authUser?.id]);
+
+    const handleOpenChat = useCallback(() => {
+        if (!activeRequestId) return;
+        setUnreadChatCount(0);
+        router.push({
+            pathname: "/(pages)/rescue-chat",
+            params: {
+                requestId: activeRequestId,
+                peerTitle: "Người bị nạn",
+            },
+        });
+    }, [activeRequestId]);
 
     const handleOpenCancelModal = useCallback(() => {
         setIsCancelModalVisible(true);
@@ -268,6 +307,7 @@ export default function MissionNavigationScreen() {
             <Map
                 style={StyleSheet.absoluteFillObject}
                 mapStyle={MAP_STYLE_URL}
+                compass={false}
                 attribution={false}
                 logo={false}
                 touchPitch={true}
@@ -481,6 +521,8 @@ export default function MissionNavigationScreen() {
                     )
                 }
                 onCallReporter={handleCallReporter}
+                onOpenChat={activeRequestId ? handleOpenChat : undefined}
+                unreadChatCount={unreadChatCount}
             />
 
             <CancelMissionModal

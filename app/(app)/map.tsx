@@ -238,6 +238,7 @@ export default function MapScreen() {
                     Keyboard.dismiss();
                     setSuggestions([]);
                 }}
+                compass={false}
                 attribution={false}
                 logo={false}
             >

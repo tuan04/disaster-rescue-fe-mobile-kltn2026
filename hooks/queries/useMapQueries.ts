@@ -1,7 +1,13 @@
 import { createHazardReports } from "@/services/dispatch.service";
-import { getAllMapPoints, getMapPointDetail } from "@/services/map.service";
+import {
+  getAllMapPoints,
+  getMapPointDetail,
+  resolveHazardReport,
+  voteHazardResolved,
+} from "@/services/map.service";
 import type {
   CreateHazardReportPayload,
+  HazardDetailRes,
   MapPointDetailRes,
   MapPointFilterRequest,
   MapPointRes,
@@ -66,6 +72,70 @@ export function useCreateHazardReportMutation() {
       return await createHazardReports(payload);
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: mapQueryKeys.all });
+    },
+  });
+}
+
+/**
+ * Mutation xác nhận điểm nguy hiểm đã hết nguy hiểm (hỗ trợ cả người đã đăng nhập và khách vãng lai)
+ */
+export function useVoteHazardResolvedMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation<HazardDetailRes, Error, string>({
+    mutationFn: async (hazardId: string) => {
+      return await voteHazardResolved(hazardId);
+    },
+    onSuccess: (updatedHazard, hazardId) => {
+      queryClient.setQueryData<MapPointDetailRes | null>(
+        mapQueryKeys.detail(hazardId),
+        (prev) => {
+          if (!prev || prev.pointType !== "HAZARD") return prev;
+          return {
+            ...prev,
+            detail: {
+              ...prev.detail,
+              ...updatedHazard,
+              hasVotedResolved: true,
+            },
+          };
+        },
+      );
+      queryClient.invalidateQueries({ queryKey: mapQueryKeys.detail(hazardId) });
+    },
+  });
+}
+
+/**
+ * Mutation xác nhận đã khắc phục điểm nguy hiểm (dành cho Đội trưởng ở gần hiện trường)
+ */
+export function useResolveHazardReportMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    HazardDetailRes,
+    Error,
+    { hazardId: string; latitude: number; longitude: number }
+  >({
+    mutationFn: async ({ hazardId, latitude, longitude }) => {
+      return await resolveHazardReport(hazardId, { latitude, longitude });
+    },
+    onSuccess: (updatedHazard, { hazardId }) => {
+      queryClient.setQueryData<MapPointDetailRes | null>(
+        mapQueryKeys.detail(hazardId),
+        (prev) => {
+          if (!prev || prev.pointType !== "HAZARD") return prev;
+          return {
+            ...prev,
+            detail: {
+              ...prev.detail,
+              ...updatedHazard,
+            },
+          };
+        },
+      );
+      queryClient.invalidateQueries({ queryKey: mapQueryKeys.detail(hazardId) });
       queryClient.invalidateQueries({ queryKey: mapQueryKeys.all });
     },
   });

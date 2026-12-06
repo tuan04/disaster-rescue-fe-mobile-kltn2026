@@ -1,5 +1,6 @@
 import Button from "@/components/common/Button";
 import Dropdown, { type DropdownItem } from "@/components/common/Dropdown";
+import { HAZARD_DANGER_RADIUS } from "@/constants/mapPointMeta";
 import FormInput from "@/components/common/FormInput";
 import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
@@ -41,6 +42,8 @@ interface ImageAsset {
 }
 
 const MAX_IMAGES = 2;
+
+const QUICK_RADIUS_OPTIONS = [50, 100, 200, 500];
 
 const HAZARD_TYPE_OPTIONS: Array<{
   type: HazardType;
@@ -111,6 +114,7 @@ export default function CreateHazardScreen() {
       address: "",
       latitude: isRealLocation && coords?.latitude ? coords.latitude : 0,
       longitude: isRealLocation && coords?.longitude ? coords.longitude : 0,
+      radiusMeters: HAZARD_DANGER_RADIUS["FLOOD_DEEP"],
       description: "",
     },
   });
@@ -118,6 +122,27 @@ export default function CreateHazardScreen() {
   const selectedHazardType = watch("hazardType");
   const watchedLat = watch("latitude");
   const watchedLng = watch("longitude");
+  const watchedRadius = watch("radiusMeters");
+  const prevHazardTypeRef = useRef<HazardType>(selectedHazardType);
+
+  // Tự cập nhật bán kính mặc định vào ô nhập khi đổi loại hiểm họa (nếu chưa tùy chỉnh riêng)
+  useEffect(() => {
+    const prevType = prevHazardTypeRef.current;
+    if (prevType === selectedHazardType) return;
+    prevHazardTypeRef.current = selectedHazardType;
+
+    const prevDefault = HAZARD_DANGER_RADIUS[prevType];
+    const currentVal = watchedRadius !== undefined ? Number(watchedRadius) : undefined;
+    if (
+      watchedRadius === undefined ||
+      String(watchedRadius ?? "").trim() === "" ||
+      currentVal === prevDefault
+    ) {
+      setValue("radiusMeters", HAZARD_DANGER_RADIUS[selectedHazardType], {
+        shouldValidate: true,
+      });
+    }
+  }, [selectedHazardType, watchedRadius, setValue]);
 
   // Tự động điền SĐT nếu người dùng đã đăng nhập
   useEffect(() => {
@@ -192,11 +217,14 @@ export default function CreateHazardScreen() {
   );
 
   const handleConfirmMapLocation = useCallback(
-    (loc: { latitude: number; longitude: number; address: string }) => {
+    (loc: { latitude: number; longitude: number; address: string; radiusMeters?: number }) => {
       setIsManualLocation(true);
       setValue("latitude", loc.latitude, { shouldValidate: true });
       setValue("longitude", loc.longitude, { shouldValidate: true });
       setValue("address", loc.address);
+      if ("radiusMeters" in loc) {
+        setValue("radiusMeters", loc.radiusMeters, { shouldValidate: true });
+      }
       setDisplayAddress(loc.address);
       setIsMapPickerVisible(false);
     },
@@ -338,6 +366,8 @@ export default function CreateHazardScreen() {
         latitude: Number(lat),
         longitude: Number(lon),
         description: values.description ? values.description.trim() : undefined,
+        radiusMeters:
+          values.radiusMeters !== undefined ? Number(values.radiusMeters) : undefined,
         images: selectedImages,
       });
 
@@ -573,6 +603,52 @@ export default function CreateHazardScreen() {
             )}
           </View>
 
+          {/* 3b. Bán kính ảnh hưởng (Tùy chọn) */}
+          <View className="mt-4">
+            <FormInput
+              control={control}
+              name="radiusMeters"
+              label={`Bán kính ảnh hưởng (mét) — mặc định ${HAZARD_DANGER_RADIUS[selectedHazardType]}m`}
+              placeholder={`Để trống để dùng mặc định (${HAZARD_DANGER_RADIUS[selectedHazardType]}m)`}
+              keyboardType="numeric"
+              formatValue={(text) => text.replace(/[^0-9]/g, "")}
+              maxLength={4}
+              error={errors.radiusMeters?.message}
+            />
+            <View className="mt-2 flex-row flex-wrap gap-2">
+              <Pressable
+                onPress={() =>
+                  setValue("radiusMeters", HAZARD_DANGER_RADIUS[selectedHazardType], {
+                    shouldValidate: true,
+                  })
+                }
+                className={`rounded-lg border px-2.5 py-1 ${
+                  Number(watch("radiusMeters")) === HAZARD_DANGER_RADIUS[selectedHazardType]
+                    ? "border-warning bg-warning/15"
+                    : "border-slate-300 bg-surface dark:border-slate-700"
+                }`}
+              >
+                <Text className="text-xs font-medium text-text">
+                  Mặc định ({HAZARD_DANGER_RADIUS[selectedHazardType]}m)
+                </Text>
+              </Pressable>
+              {QUICK_RADIUS_OPTIONS.map((r) => (
+                <Pressable
+                  key={r}
+                  onPress={() => setValue("radiusMeters", r, { shouldValidate: true })}
+                  className={`rounded-lg border px-2.5 py-1 ${
+                    Number(watch("radiusMeters")) === r &&
+                    r !== HAZARD_DANGER_RADIUS[selectedHazardType]
+                      ? "border-warning bg-warning/15"
+                      : "border-slate-300 bg-surface dark:border-slate-700"
+                  }`}
+                >
+                  <Text className="text-xs font-medium text-text">{r}m</Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+
           {/* 4. Hình ảnh hiện trường (Bắt buộc) */}
           <View className="mt-4">
             <View className="flex-row items-center mb-1.5">
@@ -770,6 +846,9 @@ export default function CreateHazardScreen() {
         userLongitude={coords?.longitude}
         hasRealUserLocation={isRealLocation}
         pinColor={theme.colors.warning}
+        enableRadiusPicker
+        initialRadiusMeters={watchedRadius !== undefined ? Number(watchedRadius) : undefined}
+        defaultRadiusMeters={HAZARD_DANGER_RADIUS[selectedHazardType]}
         onClose={() => setIsMapPickerVisible(false)}
         onConfirm={handleConfirmMapLocation}
       />

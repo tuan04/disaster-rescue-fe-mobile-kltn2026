@@ -11,7 +11,7 @@ export default function PagesLayout() {
       <Stack.Screen name="safe-point" />
       <Stack.Screen name="warehouse-point" />
       <Stack.Screen name="mission-navigation" />
-      <Stack.Screen name="notifications" />
+      <Stack.Screen name="rescue-chat" />
       <Stack.Screen name="my-sos-requests" />
       <Stack.Screen name="rescue-team-tracking" />
       <Stack.Screen name="pending-assignments" />

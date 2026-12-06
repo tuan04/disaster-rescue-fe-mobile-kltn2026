@@ -40,6 +40,19 @@ export const hazardReportSchema = yup.object({
     .string()
     .max(1000, "Mô tả tình trạng tối đa 1000 ký tự")
     .optional(),
+  radiusMeters: yup
+    .number()
+    .transform((value, originalValue) => {
+      if (originalValue === "" || originalValue === null || originalValue === undefined) {
+        return undefined;
+      }
+      return Number.isNaN(value) ? NaN : value;
+    })
+    .typeError("Bán kính phải là số nguyên (10 - 1000m)")
+    .integer("Bán kính phải là số nguyên (mét)")
+    .min(10, "Bán kính tối thiểu là 10m")
+    .max(1000, "Bán kính tối đa là 1000m")
+    .optional(),
 });
 
 export type HazardReportFormValues = yup.InferType<typeof hazardReportSchema>;

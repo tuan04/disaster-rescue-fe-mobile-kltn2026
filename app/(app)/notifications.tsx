@@ -257,7 +257,7 @@ export default function NotificationsScreen() {
  scrollable={false}
  noPaddingHorizontal
  className="flex-1 bg-background"
- header={<Header title="Thông báo" />}
+ header={<Header title="Thông báo" showBackButton={false} />}
  >
  <View className="flex-1 items-center justify-center px-6">
  <View className="mb-4 h-20 w-20 items-center justify-center rounded-3xl bg-danger/10 border border-danger/20">
@@ -289,6 +289,7 @@ export default function NotificationsScreen() {
  className="flex-1 bg-background"
  header={
  <Header
+ showBackButton={false}
  title="Thông báo"
  subtitle={
  unreadCount > 0

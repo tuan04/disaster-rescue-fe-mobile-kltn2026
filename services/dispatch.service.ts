@@ -273,6 +273,9 @@ export const createHazardReports = async (
     if (payload.description) {
       formData.append("description", payload.description.trim());
     }
+    if (payload.radiusMeters !== undefined && payload.radiusMeters !== null) {
+      formData.append("radiusMeters", String(payload.radiusMeters));
+    }
     formData.append("address", payload.address.trim());
     formData.append("latitude", String(payload.latitude));
     formData.append("longitude", String(payload.longitude));

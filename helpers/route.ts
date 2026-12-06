@@ -489,4 +489,36 @@ export function decodePolyline(encoded?: string | null): number[][] {
   return coordinates;
 }
 
+/**
+ * Tạo GeoJSON Polygon hình tròn mô phỏng bán kính (mét) trên MapLibre
+ */
+export function createCircleGeoJsonFeature(
+  lng: number,
+  lat: number,
+  radiusInMeters: number,
+  points: number = 32,
+) {
+  const km = radiusInMeters / 1000;
+  const coords: [number, number][] = [];
+  const distanceX = km / (111.32 * Math.cos((lat * Math.PI) / 180));
+  const distanceY = km / 110.574;
+
+  for (let i = 0; i < points; i++) {
+    const theta = (i / points) * (2 * Math.PI);
+    const x = distanceX * Math.cos(theta);
+    const y = distanceY * Math.sin(theta);
+    coords.push([lng + x, lat + y]);
+  }
+  coords.push(coords[0]);
+
+  return {
+    type: "Feature" as const,
+    geometry: {
+      type: "Polygon" as const,
+      coordinates: [coords],
+    },
+    properties: {},
+  };
+}
+
 

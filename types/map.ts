@@ -69,12 +69,16 @@ export interface HazardDetailRes {
   description: string;
   imageUrls: string[] | null;
   status: HazardStatus;
+  radiusMeters?: number | null;
+  resolveVoteCount?: number;
+  hasVotedResolved?: boolean;
 }
 
 export interface CreateHazardReportPayload {
   hazardType: HazardType;
   reporterPhone: string;
   description?: string;
+  radiusMeters?: number;
   address: string;
   latitude: number;
   longitude: number;
@@ -173,6 +177,7 @@ export interface RouteHazardDto {
   hazardType: HazardType;
   latitude: number;
   longitude: number;
+  radiusMeters?: number;
 }
 
 export interface RouteResponse {

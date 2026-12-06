@@ -8,11 +8,8 @@ import WeatherWidget from "@/components/home/WeatherWidget";
 import { useAppTheme } from "@/constants/theme";
 import { useLatestNewsQuery, useMySOSRequestsQuery } from "@/hooks/queries";
 import { UTILITIES } from "@/mock/homeData";
-import { getNotifications } from "@/services/notification.service";
 import type { RootState } from "@/store";
-import type { NotificationItem } from "@/types/notification";
 import { Ionicons } from "@expo/vector-icons";
-import { useQuery } from "@tanstack/react-query";
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -21,20 +18,6 @@ import { useSelector } from "react-redux";
 export default function AppIndex() {
     const theme = useAppTheme();
     const { user, isAuthenticated } = useSelector((state: RootState) => state.auth);
-
-    const { data: serverNotifications = [] } = useQuery<NotificationItem[]>({
-        queryKey: ["notifications", "home"],
-        queryFn: async () => {
-            const res = await getNotifications(0, 20);
-            return res.data?.content || [];
-        },
-        enabled: isAuthenticated,
-        staleTime: 1000 * 30,
-    });
-
-    const unreadNotificationCount = useMemo(() => {
-        return serverNotifications.filter((n) => !n.isRead).length;
-    }, [serverNotifications]);
 
     const { data: mySOSRequests = [], refetch: refetchMySOS } = useMySOSRequestsQuery();
 
@@ -102,23 +85,6 @@ export default function AppIndex() {
                                 </Text>
                             </Pressable>
                         )
-                    }
-                    right={
-                        isAuthenticated ? (
-                            <Pressable
-                                className="relative h-10 w-10 items-center justify-center rounded-full bg-white/20 border border-white/30 active:opacity-70"
-                                onPress={() => router.push("/(pages)/notifications")}
-                            >
-                                <Ionicons name="notifications-outline" size={20} color="#ffffff" />
-                                {unreadNotificationCount > 0 && (
-                                    <View className="absolute -right-1 -top-1 h-5 min-w-[20px] items-center justify-center rounded-full bg-white border border-danger px-1">
-                                        <Text className="text-[10px] font-bold text-danger">
-                                            {unreadNotificationCount > 99 ? "99+" : unreadNotificationCount}
-                                        </Text>
-                                    </View>
-                                )}
-                            </Pressable>
-                        ) : null
                     }
                 />
             }

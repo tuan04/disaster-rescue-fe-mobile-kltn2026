@@ -8,6 +8,7 @@ import {
   markSOSRequestFailed,
   markSOSRequestSynced,
   markSOSRequestSyncing,
+  normalizeServerRescueStatus,
   replaceSyncedSOSRequestsFromServer,
   updateSOSContent,
   type CreateSOSInput,
@@ -89,8 +90,12 @@ export async function syncPendingSOSRequests(): Promise<number> {
           });
 
           const serverId = String(response.data.id);
-          await markSOSRequestSynced(item.local_id, serverId,
-            item.rescue_status === "SAFE" ? "PENDING" : undefined);
+          const serverStatus = response.data.status
+            ? normalizeServerRescueStatus(response.data.status)
+            : item.rescue_status === "SAFE"
+              ? "PENDING"
+              : undefined;
+          await markSOSRequestSynced(item.local_id, serverId, serverStatus);
           syncedCount++;
         }
       } catch (err: any) {
@@ -150,7 +155,10 @@ export async function submitSOSRequest(
       longitude: Number(input.longitude),
     });
     const serverId = String(response.data.id);
-    await markSOSRequestSynced(localRecord.local_id, serverId);
+    const serverStatus = response.data.status
+      ? normalizeServerRescueStatus(response.data.status)
+      : undefined;
+    await markSOSRequestSynced(localRecord.local_id, serverId, serverStatus);
 
     return { success: true, mode: "ONLINE", serverId, localRecord };
   } catch (error: any) {

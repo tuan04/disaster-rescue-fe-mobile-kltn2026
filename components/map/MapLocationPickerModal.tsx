@@ -4,6 +4,7 @@ import UserLocationMarker from "@/components/map/UserLocationMarker";
 import LocationSuggestionList from "@/components/sos/LocationSuggestionList";
 import { MAP_STYLE_URL } from "@/constants/mapConfig";
 import { useAppTheme } from "@/constants/theme";
+import { createCircleGeoJsonFeature } from "@/helpers/route";
 import {
   resolveAddress,
   reverseGeocode,
@@ -14,9 +15,11 @@ import { Ionicons } from "@expo/vector-icons";
 import {
   Camera,
   type CameraRef,
+  GeoJSONSource,
+  Layer,
   Map,
 } from "@maplibre/maplibre-react-native";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -24,6 +27,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -32,6 +36,7 @@ import Toast from "react-native-toast-message";
 const DEFAULT_FALLBACK_LAT = 10.762622;
 const DEFAULT_FALLBACK_LNG = 106.660172;
 const PICKER_INITIAL_ZOOM = 16.5;
+const QUICK_PICKER_RADII = [50, 100, 200, 500];
 
 export interface MapLocationPickerModalProps {
   visible: boolean;
@@ -41,6 +46,9 @@ export interface MapLocationPickerModalProps {
   userLongitude?: number;
   hasRealUserLocation?: boolean;
   pinColor?: string;
+  enableRadiusPicker?: boolean;
+  initialRadiusMeters?: number;
+  defaultRadiusMeters?: number;
   confirmButtonText?: string;
   confirmButtonVariant?: ButtonVariant;
   searchPlaceholder?: string;
@@ -49,6 +57,7 @@ export interface MapLocationPickerModalProps {
     latitude: number;
     longitude: number;
     address: string;
+    radiusMeters?: number;
   }) => void;
 }
 
@@ -102,6 +111,9 @@ export default function MapLocationPickerModal({
   userLongitude,
   hasRealUserLocation = false,
   pinColor,
+  enableRadiusPicker = false,
+  initialRadiusMeters,
+  defaultRadiusMeters = 100,
   confirmButtonText = "Xác nhận vị trí này",
   confirmButtonVariant = "primary",
   searchPlaceholder = "Tìm kiếm địa điểm, tên đường...",
@@ -135,6 +147,9 @@ export default function MapLocationPickerModal({
 
   const [pickedLat, setPickedLat] = useState<number>(startLat);
   const [pickedLng, setPickedLng] = useState<number>(startLng);
+  const [pickedRadiusText, setPickedRadiusText] = useState<string>(
+    String(initialRadiusMeters ?? defaultRadiusMeters),
+  );
   const [address, setAddress] = useState<string>("");
   const [isGeocoding, setIsGeocoding] = useState<boolean>(false);
 
@@ -168,6 +183,11 @@ export default function MapLocationPickerModal({
     if (!visible) return;
     setPickedLat(startLat);
     setPickedLng(startLng);
+    setPickedRadiusText(
+      initialRadiusMeters != null && Number.isFinite(initialRadiusMeters)
+        ? String(initialRadiusMeters)
+        : String(defaultRadiusMeters),
+    );
     setSearchQuery("");
     setSuggestions([]);
     lastGeocodedKeyRef.current = null;
@@ -178,7 +198,7 @@ export default function MapLocationPickerModal({
       if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
       if (searchAbortRef.current) searchAbortRef.current.abort();
     };
-  }, [visible, startLat, startLng, resolveCoordsAddress]);
+  }, [visible, startLat, startLng, initialRadiusMeters, defaultRadiusMeters, resolveCoordsAddress]);
 
   // Debounce tìm kiếm địa chỉ Goong Autocomplete
   useEffect(() => {
@@ -305,12 +325,49 @@ export default function MapLocationPickerModal({
     resolveCoordsAddress(userLatitude, userLongitude);
   }, [userLatitude, userLongitude, resolveCoordsAddress]);
 
+  const parsedCustomRadius = useMemo(() => {
+    const trimmed = pickedRadiusText.trim();
+    if (!trimmed) return undefined;
+    const num = Number(trimmed);
+    if (!Number.isInteger(num) || num < 10 || num > 1000) return undefined;
+    return num;
+  }, [pickedRadiusText]);
+
+  const isRadiusInputInvalid = useMemo(() => {
+    const trimmed = pickedRadiusText.trim();
+    if (!trimmed) return false;
+    return parsedCustomRadius === undefined;
+  }, [pickedRadiusText, parsedCustomRadius]);
+
+  const effectivePreviewRadius = enableRadiusPicker
+    ? (parsedCustomRadius ?? defaultRadiusMeters)
+    : 0;
+
+  const previewRadiusGeoJSON = useMemo(() => {
+    if (!enableRadiusPicker || effectivePreviewRadius <= 0 || !pickedLat || !pickedLng) {
+      return null;
+    }
+    return {
+      type: "FeatureCollection" as const,
+      features: [createCircleGeoJsonFeature(pickedLng, pickedLat, effectivePreviewRadius)],
+    };
+  }, [enableRadiusPicker, effectivePreviewRadius, pickedLat, pickedLng]);
+
   const handleConfirm = () => {
+    if (enableRadiusPicker && isRadiusInputInvalid) {
+      Toast.show({
+        type: "warning",
+        text1: "Bán kính chưa hợp lệ",
+        text2: "Vui lòng nhập số nguyên từ 10 đến 1000 mét (hoặc để trống).",
+      });
+      return;
+    }
     onConfirm({
       latitude: pickedLat,
       longitude: pickedLng,
       address:
         address.trim() || `${pickedLat.toFixed(5)}, ${pickedLng.toFixed(5)}`,
+      ...(enableRadiusPicker ? { radiusMeters: parsedCustomRadius } : {}),
     });
   };
 
@@ -328,6 +385,7 @@ export default function MapLocationPickerModal({
           mapStyle={MAP_STYLE_URL}
           onRegionDidChange={handleRegionDidChange}
           onPress={handleMapPress}
+          compass={false}
           attribution={false}
           logo={false}
         >
@@ -338,6 +396,28 @@ export default function MapLocationPickerModal({
               zoom: PICKER_INITIAL_ZOOM,
             }}
           />
+          {previewRadiusGeoJSON ? (
+            <GeoJSONSource id="pickerRadiusCircleSource" data={previewRadiusGeoJSON}>
+              <Layer
+                id="pickerRadiusCircleFill"
+                type="fill"
+                paint={{
+                  "fill-color": accentColor,
+                  "fill-opacity": 0.18,
+                }}
+              />
+              <Layer
+                id="pickerRadiusCircleStroke"
+                type="line"
+                paint={{
+                  "line-color": accentColor,
+                  "line-width": 2,
+                  "line-opacity": 0.85,
+                  "line-dasharray": [3, 2],
+                }}
+              />
+            </GeoJSONSource>
+          ) : null}
           {hasRealUserLocation && userLatitude && userLongitude ? (
             <UserLocationMarker
               latitude={userLatitude}
@@ -448,6 +528,60 @@ export default function MapLocationPickerModal({
                 )}
               </View>
             </View>
+
+            {enableRadiusPicker && (
+              <View className="mb-3.5 pt-2.5 border-t border-gray-100 dark:border-gray-800">
+                <View className="mb-2 flex-row items-center justify-between gap-2">
+                  <Text className="text-xs font-semibold text-text-muted flex-1">
+                    Bán kính mô phỏng: <Text className="text-text font-bold">{effectivePreviewRadius}m</Text>
+                  </Text>
+                  <View className="flex-row items-center rounded-lg border border-gray-300 dark:border-gray-700 bg-background px-2.5 h-8 w-32">
+                    <TextInput
+                      value={pickedRadiusText}
+                      onChangeText={(text) => setPickedRadiusText(text.replace(/[^0-9]/g, ""))}
+                      placeholder="Khác (10-1000)"
+                      placeholderTextColor={theme.colors.textMuted}
+                      keyboardType="numeric"
+                      maxLength={4}
+                      className="flex-1 text-xs text-text py-0"
+                    />
+                    <Text className="text-[11px] font-medium text-text-muted ml-1">m</Text>
+                  </View>
+                </View>
+                <View className="flex-row flex-wrap gap-1.5">
+                  <Pressable
+                    onPress={() => setPickedRadiusText(String(defaultRadiusMeters))}
+                    className={`rounded-lg border px-2.5 py-1 ${
+                      parsedCustomRadius === defaultRadiusMeters
+                        ? "border-warning bg-warning/15"
+                        : "border-gray-200 dark:border-gray-700"
+                    }`}
+                  >
+                    <Text className="text-xs font-medium text-text">
+                      Mặc định ({defaultRadiusMeters}m)
+                    </Text>
+                  </Pressable>
+                  {QUICK_PICKER_RADII.map((r) => (
+                    <Pressable
+                      key={r}
+                      onPress={() => setPickedRadiusText(String(r))}
+                      className={`rounded-lg border px-2.5 py-1 ${
+                        parsedCustomRadius === r && r !== defaultRadiusMeters
+                          ? "border-warning bg-warning/15"
+                          : "border-gray-200 dark:border-gray-700"
+                      }`}
+                    >
+                      <Text className="text-xs font-medium text-text">{r}m</Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {isRadiusInputInvalid && (
+                  <Text className="mt-1.5 text-[11px] text-danger">
+                    Nhập số nguyên từ 10 đến 1000m (hoặc bấm Mặc định).
+                  </Text>
+                )}
+              </View>
+            )}
 
             <Button
               title={confirmButtonText}
