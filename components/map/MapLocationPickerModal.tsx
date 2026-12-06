@@ -385,11 +385,7 @@ export default function MapLocationPickerModal({
           mapStyle={MAP_STYLE_URL}
           onRegionDidChange={handleRegionDidChange}
           onPress={handleMapPress}
-          compass={true}
-          compassPosition={{
-            bottom: Math.max(insets.bottom, 16) + (enableRadiusPicker ? 265 : 185),
-            left: 16,
-          }}
+          compass={false}
           attribution={false}
           logo={false}
         >

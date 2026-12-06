@@ -1,5 +1,7 @@
 import { customToastConfig } from "@/components/common/CustomToast";
 import FloatingMissionPiP from "@/components/map/FloatingMissionPiP";
+import FloatingRescueChatBubble from "@/components/map/FloatingRescueChatBubble";
+import { RescueChatBubbleProvider } from "@/contexts/RescueChatBubbleContext";
 import { ActiveMissionProvider } from "@/hooks/useActiveMission";
 import { clearTokens, getAccessToken } from "@/helpers/secureStore";
 import { useForegroundLocationWatcher } from "@/hooks/useForegroundLocationWatcher";
@@ -34,7 +36,9 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <Provider store={store}>
           <ActiveMissionProvider>
-            <RootNavigator />
+            <RescueChatBubbleProvider>
+              <RootNavigator />
+            </RescueChatBubbleProvider>
           </ActiveMissionProvider>
         </Provider>
       </QueryClientProvider>
@@ -170,6 +174,7 @@ function RootNavigator() {
         </View>
 
         <FloatingMissionPiP />
+        <FloatingRescueChatBubble />
 
         <Toast config={customToastConfig} />
       </BottomSheetModalProvider>

@@ -30,6 +30,7 @@ export default function FloatingMissionPiP() {
   if (
     !activeMission ||
     pathname.includes("mission-navigation") ||
+    pathname.includes("rescue-chat") ||
     isMissionRecentlyCompleted(activeMission.id, activeMission.request_id)
   ) {
     return null;
@@ -47,6 +48,7 @@ function MissionPiPContent({ activeMission, pathname }: { activeMission: ActiveM
   const isTabBarVisible =
     pathname === "/" ||
     pathname === "/map" ||
+    pathname === "/notifications" ||
     pathname === "/setting" ||
     pathname?.startsWith("/(app)");
 

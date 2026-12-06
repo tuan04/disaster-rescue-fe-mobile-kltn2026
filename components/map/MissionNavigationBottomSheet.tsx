@@ -34,6 +34,8 @@ export interface MissionNavigationBottomSheetProps {
     onCancelMission: () => void;
     onCompleteMission: () => void;
     onCallReporter: () => void;
+    onOpenChat?: () => void;
+    unreadChatCount?: number;
 }
 
 export const MissionNavigationBottomSheet = forwardRef<
@@ -55,6 +57,8 @@ export const MissionNavigationBottomSheet = forwardRef<
         onCancelMission,
         onCompleteMission,
         onCallReporter,
+        onOpenChat,
+        unreadChatCount = 0,
     },
     ref,
 ) {
@@ -148,7 +152,23 @@ export const MissionNavigationBottomSheet = forwardRef<
                         </Text>
                     </View>
 
-                    <View className="w-11" />
+                    {onOpenChat ? (
+                        <Pressable
+                            onPress={onOpenChat}
+                            className="w-11 h-11 rounded-full items-center justify-center bg-primary active:opacity-80"
+                        >
+                            <Ionicons name="chatbubble-ellipses" size={21} color="#ffffff" />
+                            {unreadChatCount > 0 && (
+                                <View className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-danger items-center justify-center border border-white">
+                                    <Text className="text-[10px] font-bold text-white">
+                                        {unreadChatCount > 9 ? "9+" : unreadChatCount}
+                                    </Text>
+                                </View>
+                            )}
+                        </Pressable>
+                    ) : (
+                        <View className="w-11" />
+                    )}
                 </View>
 
                 <View className="mt-2 border-t border-gray-100">

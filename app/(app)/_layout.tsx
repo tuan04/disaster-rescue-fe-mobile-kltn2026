@@ -1,9 +1,34 @@
 import { Tabs } from "expo-router";
 import { useTheme } from "@/constants/theme";
+import { getNotifications } from "@/services/notification.service";
+import type { RootState } from "@/store";
+import type { NotificationItem } from "@/types/notification";
+import { useQuery } from "@tanstack/react-query";
+import React, { useMemo } from "react";
+import { Text, View } from "react-native";
 import Ionicons from "react-native-vector-icons/Ionicons";
+import { useSelector } from "react-redux";
 
 export default function CitizenLayout() {
   const theme = useTheme();
+  const isAuthenticated = useSelector(
+    (state: RootState) => state.auth?.isAuthenticated ?? false,
+  );
+
+  const { data: serverNotifications = [] } = useQuery<NotificationItem[]>({
+    queryKey: ["notifications", "home"],
+    queryFn: async () => {
+      const res = await getNotifications(0, 20);
+      return res.data?.content || [];
+    },
+    enabled: isAuthenticated,
+    staleTime: 1000 * 30,
+  });
+
+  const unreadNotificationCount = useMemo(() => {
+    if (!isAuthenticated) return 0;
+    return serverNotifications.filter((n) => !n.isRead).length;
+  }, [isAuthenticated, serverNotifications]);
 
   return (
     <Tabs
@@ -42,6 +67,34 @@ export default function CitizenLayout() {
               size={size ?? 24} // Dùng size mặc định của hệ thống Tab truyền xuống
               color={color}
             />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="notifications"
+        options={{
+          headerShown: false,
+          title: "Thông báo",
+          tabBarIcon: ({ color, size, focused }) => (
+            <View className="relative items-center justify-center">
+              <Ionicons
+                name={focused ? "notifications" : "notifications-outline"}
+                size={size ?? 24}
+                color={color}
+              />
+              {unreadNotificationCount > 0 && (
+                <View
+                  style={{ backgroundColor: theme.colors.danger }}
+                  className="absolute -right-2 -top-1 min-w-[18px] h-[18px] items-center justify-center rounded-full px-1 border border-white"
+                >
+                  <Text className="text-[10px] font-bold text-white leading-tight">
+                    {unreadNotificationCount > 99
+                      ? "99+"
+                      : unreadNotificationCount}
+                  </Text>
+                </View>
+              )}
+            </View>
           ),
         }}
       />

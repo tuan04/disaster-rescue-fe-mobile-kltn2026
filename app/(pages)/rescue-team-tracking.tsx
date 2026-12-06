@@ -5,6 +5,7 @@ import RoutePolyline from "@/components/map/RoutePolyline";
 import RouteHazardLayer from "@/components/map/RouteHazardLayer";
 import TargetPointMarker from "@/components/map/TargetPointMarker";
 import { MAP_STYLE_URL } from "@/constants/mapConfig";
+import { useRescueChatBubble } from "@/contexts/RescueChatBubbleContext";
 import { makePhoneCall } from "@/helpers/phone";
 import { getCoordinatesBounds } from "@/helpers/route";
 import { useRescueTracking } from "@/hooks/useRescueTracking";
@@ -29,6 +30,11 @@ export default function RescueTeamTrackingScreen() {
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraRef>(null);
   const trackingSheetRef = useRef<BottomSheet>(null);
+  const {
+    activateAndOpenChat,
+    syncActiveSessionTitle,
+    unreadCount: chatUnreadCount,
+  } = useRescueChatBubble();
 
   // Nhận params từ router: requestId, targetLat, targetLng
   const params = useLocalSearchParams<{
@@ -262,13 +268,23 @@ export default function RescueTeamTrackingScreen() {
     (isLoading ? "Đang tải dữ liệu..." : "Đang tìm đội cứu hộ gần nhất...");
   const leaderPhone = assignment?.leaderPhone || "";
 
+  useEffect(() => {
+    if (!isWaitingForTeam && requestId && assignment?.assignedTeamName) {
+      syncActiveSessionTitle(requestId, assignment.assignedTeamName);
+    }
+  }, [isWaitingForTeam, requestId, assignment?.assignedTeamName, syncActiveSessionTitle]);
+
+  const handleOpenChat = useCallback(() => {
+    if (!requestId || isWaitingForTeam) return;
+    activateAndOpenChat(requestId, assignment?.assignedTeamName || "Đội cứu hộ");
+  }, [requestId, isWaitingForTeam, assignment?.assignedTeamName, activateAndOpenChat]);
+
   return (
     <ScreenContainer isEdgeToEdge={true} className="flex-1 bg-slate-100 dark:bg-slate-900">
       <Map
         style={StyleSheet.absoluteFillObject}
         mapStyle={MAP_STYLE_URL}
-        compass={true}
-        compassPosition={{ top: insets.top + 58, left: 16 }}
+        compass={false}
         attribution={false}
         logo={false}
         onTouchMove={() => {
@@ -324,16 +340,27 @@ export default function RescueTeamTrackingScreen() {
         >
           <Ionicons name="arrow-back" size={20} color="#0f172a" />
         </Pressable>
+      </View>
 
-        {!isFollowingTeam && (
+      {!isFollowingTeam && (
+        <View
+          pointerEvents="box-none"
+          className="absolute right-4 z-40"
+          style={{
+            bottom:
+              (isWaitingForTeam
+                ? 76 + (insets.bottom > 0 ? insets.bottom : 12)
+                : 255 + (insets.bottom > 0 ? insets.bottom : 16)) + 12,
+          }}
+        >
           <Pressable
             onPress={handleRecenter}
-            className="h-10 w-10 items-center justify-center rounded-full bg-secondary shadow-md active:opacity-85"
+            className="h-11 w-11 items-center justify-center rounded-full bg-secondary shadow-md active:opacity-85"
           >
-            <MaterialCommunityIcons name="crosshairs-gps" size={20} color="#ffffff" />
+            <MaterialCommunityIcons name="crosshairs-gps" size={22} color="#ffffff" />
           </Pressable>
-        )}
-      </View>
+        </View>
+      )}
 
       <RescueTrackingBottomSheet
         ref={trackingSheetRef}
@@ -344,6 +371,8 @@ export default function RescueTeamTrackingScreen() {
         durationText={durationText}
         distanceText={distanceText}
         onCallLeader={handleCallLeader}
+        onOpenChat={!isWaitingForTeam && requestId ? handleOpenChat : undefined}
+        unreadChatCount={chatUnreadCount}
       />
     </ScreenContainer>
   );

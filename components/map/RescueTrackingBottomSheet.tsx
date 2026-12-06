@@ -1,4 +1,3 @@
-import Button from "@/components/common/Button";
 import SheetDetailRow from "@/components/map/SheetDetailRow";
 import { useTheme } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
@@ -22,6 +21,8 @@ export interface RescueTrackingBottomSheetProps {
   durationText: string;
   distanceText: string;
   onCallLeader: () => void;
+  onOpenChat?: () => void;
+  unreadChatCount?: number;
 }
 
 export const RescueTrackingBottomSheet = forwardRef<
@@ -36,6 +37,8 @@ export const RescueTrackingBottomSheet = forwardRef<
     durationText,
     distanceText,
     onCallLeader,
+    onOpenChat,
+    unreadChatCount = 0,
   },
   ref,
 ) {
@@ -56,10 +59,7 @@ export const RescueTrackingBottomSheet = forwardRef<
   }, [insets.bottom]);
 
   const snapPoints = useMemo(
-    () =>
-      isWaitingForTeam
-        ? [collapsedSnapPoint]
-        : [collapsedSnapPoint, expandedSnapPoint],
+    () => (isWaitingForTeam ? [collapsedSnapPoint] : [expandedSnapPoint]),
     [isWaitingForTeam, collapsedSnapPoint, expandedSnapPoint],
   );
 
@@ -67,8 +67,10 @@ export const RescueTrackingBottomSheet = forwardRef<
     <BottomSheet
       ref={internalRef}
       snapPoints={snapPoints}
-      index={isWaitingForTeam ? 0 : 1}
+      index={0}
       enablePanDownToClose={false}
+      enableHandlePanningGesture={false}
+      enableContentPanningGesture={false}
       style={{ zIndex: 50, elevation: 50 }}
       containerStyle={{ zIndex: 50, elevation: 50 }}
       handleIndicatorStyle={{
@@ -117,26 +119,12 @@ export const RescueTrackingBottomSheet = forwardRef<
           <>
             {/* Header tóm tắt (luôn thấy kể cả khi thu gọn) */}
             <View className="flex-row items-center justify-between pb-2.5">
-              <View className="flex-1 pr-3">
                 <Text className="text-sm font-bold text-text" numberOfLines={1}>
                   Đội cứu hộ đang trên đường tới
                 </Text>
                 <Text className="text-xs font-semibold text-primary mt-0.5">
                   {durationText || "--"} • {distanceText || "--"}
                 </Text>
-              </View>
-
-              <Pressable
-                onPress={onCallLeader}
-                disabled={!leaderPhone}
-                className={`h-10 w-10 items-center justify-center rounded-full ${
-                  leaderPhone
-                    ? "bg-emerald-500 active:opacity-80"
-                    : "bg-slate-300 dark:bg-slate-700 opacity-50"
-                }`}
-              >
-                <Ionicons name="call" size={18} color="#ffffff" />
-              </Pressable>
             </View>
 
             {/* Chi tiết đội (hiện khi mở rộng BottomSheet) */}
@@ -152,17 +140,34 @@ export const RescueTrackingBottomSheet = forwardRef<
               />
             </View>
 
-            <View className="mt-3">
-              <Button
-                title="Gọi đội trưởng"
+            <View className="mt-3 flex-row items-center">
+              <Pressable
+                onPress={onOpenChat}
+                disabled={!onOpenChat}
+                className="flex-1 flex-row items-center justify-between bg-slate-100 dark:bg-slate-800 px-3.5 h-10 rounded-md border border-slate-200 dark:border-slate-700 active:opacity-80"
+              >
+                <Text className="text-sm text-slate-400">
+                  Nhập tin nhắn...
+                </Text>
+                {unreadChatCount > 0 && (
+                  <View className="min-w-[20px] h-5 px-1.5 rounded-full bg-danger items-center justify-center">
+                    <Text className="text-[10px] font-bold text-white">
+                      {unreadChatCount > 9 ? "9+" : unreadChatCount}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+              <Pressable
                 onPress={onCallLeader}
                 disabled={!leaderPhone}
-                variant="success"
-                icon={({ size, color }) => (
-                  <Ionicons name="call-outline" size={size} color={color} />
-                )}
-                className="w-full"
-              />
+                className={`ml-2.5 h-10 w-10 items-center justify-center rounded-md ${
+                  leaderPhone
+                    ? "bg-emerald-500 active:bg-emerald-600"
+                    : "bg-slate-300 dark:bg-slate-700 opacity-60"
+                }`}
+              >
+                <Ionicons name="call" size={18} color="#ffffff" />
+              </Pressable>
             </View>
           </>
         )}
