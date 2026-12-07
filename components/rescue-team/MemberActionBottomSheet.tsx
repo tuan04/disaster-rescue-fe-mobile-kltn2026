@@ -1,4 +1,5 @@
 import AppImage from "@/components/common/AppImage";
+import AppModal from "@/components/common/AppModal";
 import Badge from "@/components/common/Badge";
 import Button from "@/components/common/Button";
 import { getRoleLabel } from "@/constants/rescueTeam";
@@ -20,7 +21,6 @@ import {
 } from "@gorhom/bottom-sheet";
 import React, { forwardRef, useCallback, useState } from "react";
 import {
- Modal,
  Pressable,
  Text,
  TouchableHighlight,
@@ -283,27 +283,13 @@ export const MemberActionBottomSheet = forwardRef<
  </BottomSheetModal>
 
  {/* Modal popup 1: Xác nhận Bổ nhiệm Đội trưởng (Nổi đè lên trên BottomSheet) */}
- <Modal
+ <AppModal
  visible={activeModal === "APPOINT"}
- transparent
- animationType="fade"
- onRequestClose={() =>
- !transferLeaderMutation.isPending && setActiveModal(null)
- }
- >
- <View className="flex-1 bg-black/60 items-center justify-center p-4">
- <View
- style={{
- backgroundColor: theme.colors.surface,
- borderColor: theme.colors.border,
- }}
- className="w-full max-w-sm rounded-2xl p-5 border "
- >
- <Text className="text-base font-bold text-text text-center mb-2">
- Bổ nhiệm Đội trưởng?
- </Text>
-
- <Text className="text-xs text-text-muted text-center leading-5 mb-5">
+ title="Bổ nhiệm Đội trưởng?"
+ dismissable={!transferLeaderMutation.isPending}
+ onClose={() => !transferLeaderMutation.isPending && setActiveModal(null)}
+ description={
+ <Text className="text-xs text-text-muted text-center leading-5">
  Bạn có chắc chắn muốn chuyển giao vai trò Đội trưởng cho{" "}
  <Text className="font-bold text-primary">
  {member.fullName}
@@ -311,8 +297,8 @@ export const MemberActionBottomSheet = forwardRef<
  ? Sau khi chuyển giao, bạn sẽ trở thành thành viên thường và
  người này sẽ nắm toàn quyền quản lý đội.
  </Text>
-
- <View className="flex-row gap-3">
+ }
+ >
  <Button
  title="Hủy"
  variant="outline"
@@ -328,33 +314,16 @@ export const MemberActionBottomSheet = forwardRef<
  disabled={transferLeaderMutation.isPending}
  className="flex-1"
  />
- </View>
- </View>
- </View>
- </Modal>
+ </AppModal>
 
  {/* Modal popup 2: Xác nhận Mời ra khỏi đội hoặc Thu hồi lời mời */}
- <Modal
+ <AppModal
  visible={activeModal === "REMOVE"}
- transparent
- animationType="fade"
- onRequestClose={() =>
- !removeMemberMutation.isPending && setActiveModal(null)
- }
- >
- <View className="flex-1 bg-black/60 items-center justify-center p-4">
- <View
- style={{
- backgroundColor: theme.colors.surface,
- borderColor: theme.colors.border,
- }}
- className="w-full max-w-sm rounded-2xl p-5 border "
- >
- <Text className="text-base font-bold text-text text-center mb-2">
- {isInvited ? "Thu hồi lời mời?" : "Mời ra khỏi đội?"}
- </Text>
-
- <Text className="text-xs text-text-muted text-center leading-5 mb-5">
+ title={isInvited ? "Thu hồi lời mời?" : "Mời ra khỏi đội?"}
+ dismissable={!removeMemberMutation.isPending}
+ onClose={() => !removeMemberMutation.isPending && setActiveModal(null)}
+ description={
+ <Text className="text-xs text-text-muted text-center leading-5">
  {isInvited ? (
  <>
  Bạn có chắc chắn muốn thu hồi lời mời tham gia của{" "}
@@ -373,8 +342,8 @@ export const MemberActionBottomSheet = forwardRef<
  </>
  )}
  </Text>
-
- <View className="flex-row gap-3">
+ }
+ >
  <Button
  title="Hủy"
  variant="outline"
@@ -384,17 +353,13 @@ export const MemberActionBottomSheet = forwardRef<
  />
  <Button
  title={isInvited ? "Thu hồi" : "Mời ra khỏi đội"}
- variant="primary"
+ variant="danger"
  onPress={handleConfirmRemoveMember}
  loading={removeMemberMutation.isPending}
  disabled={removeMemberMutation.isPending}
- style={{ backgroundColor: theme.colors.danger }}
  className="flex-1"
  />
- </View>
- </View>
- </View>
- </Modal>
+ </AppModal>
  </>
  );
  }

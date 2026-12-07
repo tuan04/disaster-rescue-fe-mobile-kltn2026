@@ -1,3 +1,5 @@
+import AppModal from "@/components/common/AppModal";
+import Button from "@/components/common/Button";
 import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import PendingAssignmentCard from "@/components/pending-assignment/PendingAssignmentCard";
@@ -26,7 +28,6 @@ import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Linking,
   Pressable,
@@ -65,6 +66,12 @@ export default function PendingAssignmentsScreen() {
   const [selectedItem, setSelectedItem] = useState<MapPointDetailRes | null>(
     null,
   );
+  const [rescueModal, setRescueModal] = useState<{
+    title: string;
+    description: string;
+    confirmText?: string;
+    onConfirm?: () => void;
+  } | null>(null);
 
   const detailSheetRef = useRef<BottomSheetModal>(null);
 
@@ -295,26 +302,23 @@ export default function PendingAssignmentsScreen() {
       }
 
       if (myTeam?.status === "OFFLINE") {
-        Alert.alert(
-          "Đội đang nghỉ ngơi",
-          "Đội của bạn đang ở trạng thái Nghỉ ngơi. Vui lòng chuyển sang trạng thái Hoạt động trước khi tiếp nhận nhiệm vụ.",
-        );
+        setRescueModal({
+          title: "Đội đang nghỉ ngơi",
+          description:
+            "Đội của bạn đang ở trạng thái Nghỉ ngơi. Vui lòng chuyển sang trạng thái Hoạt động trước khi tiếp nhận nhiệm vụ.",
+        });
         return;
       }
 
       // 1. Kiểm tra nếu đội đang có ca cứu hộ hoạt động dở
       if (activeMission) {
-        Alert.alert(
-          "Đội đang trong ca cứu hộ",
-          "Đội của bạn hiện đang thực hiện một ca cứu hộ khác. Bạn cần hoàn thành hoặc hủy ca hiện tại trước khi tiếp nhận ca mới.",
-          [
-            { text: "Đóng", style: "cancel" },
-            {
-              text: "Xem ca hiện tại",
-              onPress: () => router.push("/(pages)/mission-navigation"),
-            },
-          ],
-        );
+        setRescueModal({
+          title: "Đội đang trong ca cứu hộ",
+          description:
+            "Đội của bạn hiện đang thực hiện một ca cứu hộ khác. Bạn cần hoàn thành hoặc hủy ca hiện tại trước khi tiếp nhận ca mới.",
+          confirmText: "Xem ca hiện tại",
+          onConfirm: () => router.push("/(pages)/mission-navigation"),
+        });
         return;
       }
 
@@ -325,17 +329,13 @@ export default function PendingAssignmentsScreen() {
         hasGps = await refreshLocation();
       }
       if (!gpsEnabled || !hasGps || permissionDenied) {
-        Alert.alert(
-          "Yêu cầu bật GPS",
-          "Đội trưởng bắt buộc phải bật GPS và cấp quyền vị trí để nhận nhiệm vụ cứu hộ và tính lộ trình an toàn.",
-          [
-            { text: "Đóng", style: "cancel" },
-            {
-              text: "Mở cài đặt",
-              onPress: () => void Linking.openSettings(),
-            },
-          ],
-        );
+        setRescueModal({
+          title: "Yêu cầu bật GPS",
+          description:
+            "Đội trưởng bắt buộc phải bật GPS và cấp quyền vị trí để nhận nhiệm vụ cứu hộ và tính lộ trình an toàn.",
+          confirmText: "Mở cài đặt",
+          onConfirm: () => void Linking.openSettings(),
+        });
         return;
       }
 
@@ -344,20 +344,15 @@ export default function PendingAssignmentsScreen() {
         item.address ||
         `Tọa độ (${item.latitude.toFixed(4)}, ${item.longitude.toFixed(4)})`;
 
-      Alert.alert(
-        "Xác nhận nhận cứu hộ",
-        `Bạn có chắc chắn đội sẽ tiếp nhận thực hiện ca cứu hộ này?\n\nĐịa điểm: ${locationText}`,
-        [
-          { text: "Hủy", style: "cancel" },
-          {
-            text: "Tiếp nhận ngay",
-            onPress: () => {
-              setRescuingItemId(item.id);
-              acceptMutation.mutate(item);
-            },
-          },
-        ],
-      );
+      setRescueModal({
+        title: "Xác nhận nhận cứu hộ",
+        description: `Bạn có chắc chắn đội sẽ tiếp nhận thực hiện ca cứu hộ này?\n\nĐịa điểm: ${locationText}`,
+        confirmText: "Tiếp nhận ngay",
+        onConfirm: () => {
+          setRescuingItemId(item.id);
+          acceptMutation.mutate(item);
+        },
+      });
     },
     [
       activeMission,
@@ -611,6 +606,33 @@ export default function PendingAssignmentsScreen() {
         onDismiss={handleCancelRejectModal}
         onConfirm={handleConfirmReject}
       />
+
+      {/* 7. Modal thông báo / xác nhận tiếp nhận nhiệm vụ */}
+      <AppModal
+        visible={rescueModal !== null}
+        title={rescueModal?.title || ""}
+        description={rescueModal?.description}
+        onClose={() => setRescueModal(null)}
+      >
+        <Button
+          title={rescueModal?.onConfirm ? "Hủy" : "Đóng"}
+          variant="outline"
+          onPress={() => setRescueModal(null)}
+          className="flex-1"
+        />
+        {rescueModal?.onConfirm && (
+          <Button
+            title={rescueModal.confirmText || "Xác nhận"}
+            variant="primary"
+            onPress={() => {
+              const action = rescueModal.onConfirm;
+              setRescueModal(null);
+              action?.();
+            }}
+            className="flex-1"
+          />
+        )}
+      </AppModal>
     </ScreenContainer>
   );
 }

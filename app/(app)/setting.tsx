@@ -1,4 +1,5 @@
 import AppImage from "@/components/common/AppImage";
+import AppModal from "@/components/common/AppModal";
 import Button from "@/components/common/Button";
 import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
@@ -23,7 +24,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
-  Alert,
   Text,
   TouchableOpacity,
   View,
@@ -53,6 +53,13 @@ export default function Setting() {
   // State quản lý thông báo và các modal
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [dialogConfig, setDialogConfig] = useState<{
+    title: string;
+    description: string;
+    confirmText?: string;
+    confirmVariant?: "primary" | "danger";
+    onConfirm?: () => void;
+  } | null>(null);
   const upgradeSheetRef = useRef<BottomSheetModal>(null);
   const changePasswordSheetRef = useRef<BottomSheetModal>(null);
 
@@ -66,7 +73,10 @@ export default function Setting() {
       const accessToken = (await getAccessToken()) || "";
 
       if (!refreshToken || !accessToken) {
-        Alert.alert("Lỗi", "Không có thông tin đăng nhập");
+        setDialogConfig({
+          title: "Lỗi",
+          description: "Không có thông tin đăng nhập.",
+        });
         return;
       }
 
@@ -92,14 +102,13 @@ export default function Setting() {
 
   const handleOpenProfile = () => {
     if (!isAuthenticated) {
-      Alert.alert(
-        "Yêu cầu đăng nhập",
-        "Vui lòng đăng nhập để xem và chỉnh sửa thông tin cá nhân.",
-        [
-          { text: "Hủy", style: "cancel" },
-          { text: "Đăng nhập", onPress: () => router.push("/(auth)/login") },
-        ],
-      );
+      setDialogConfig({
+        title: "Yêu cầu đăng nhập",
+        description: "Vui lòng đăng nhập để xem và chỉnh sửa thông tin cá nhân.",
+        confirmText: "Đăng nhập",
+        confirmVariant: "primary",
+        onConfirm: () => router.push("/(auth)/login"),
+      });
       return;
     }
     router.push("/(pages)/profile");
@@ -107,14 +116,13 @@ export default function Setting() {
 
   const handleOpenUpgradeModal = () => {
     if (!isAuthenticated) {
-      Alert.alert(
-        "Yêu cầu đăng nhập",
-        "Vui lòng đăng nhập để nâng cấp tài khoản cứu hộ.",
-        [
-          { text: "Hủy", style: "cancel" },
-          { text: "Đăng nhập", onPress: () => router.push("/(auth)/login") },
-        ],
-      );
+      setDialogConfig({
+        title: "Yêu cầu đăng nhập",
+        description: "Vui lòng đăng nhập để nâng cấp tài khoản cứu hộ.",
+        confirmText: "Đăng nhập",
+        confirmVariant: "primary",
+        onConfirm: () => router.push("/(auth)/login"),
+      });
       return;
     }
     upgradeSheetRef.current?.present();
@@ -122,17 +130,27 @@ export default function Setting() {
 
   const handleOpenChangePasswordModal = () => {
     if (!isAuthenticated) {
-      Alert.alert(
-        "Yêu cầu đăng nhập",
-        "Vui lòng đăng nhập để thực hiện đổi mật khẩu.",
-        [
-          { text: "Hủy", style: "cancel" },
-          { text: "Đăng nhập", onPress: () => router.push("/(auth)/login") },
-        ],
-      );
+      setDialogConfig({
+        title: "Yêu cầu đăng nhập",
+        description: "Vui lòng đăng nhập để thực hiện đổi mật khẩu.",
+        confirmText: "Đăng nhập",
+        confirmVariant: "primary",
+        onConfirm: () => router.push("/(auth)/login"),
+      });
       return;
     }
     changePasswordSheetRef.current?.present();
+  };
+
+  const handleRequestDeleteAccount = () => {
+    setDialogConfig({
+      title: "Xóa tài khoản",
+      description:
+        "Để đảm bảo an toàn dữ liệu cứu hộ, yêu cầu xóa vĩnh viễn tài khoản cần được xác minh qua bộ phận hỗ trợ. Bạn có muốn gửi yêu cầu qua mục Góp ý / Báo lỗi không?",
+      confirmText: "Gửi yêu cầu",
+      confirmVariant: "danger",
+      onConfirm: () => router.push("/(pages)/feedback"),
+    });
   };
 
   return (
@@ -369,21 +387,14 @@ export default function Setting() {
           iconColor="#10b981"
           title="Góp ý / Báo lỗi"
           type="link"
-          onPress={() => {
-            Alert.alert("Góp ý / Báo lỗi", "Cảm ơn bạn đã đóng góp phản hồi!");
-          }}
+          onPress={() => router.push("/(pages)/feedback")}
         />
         <SettingItem
           iconName="document-text-outline"
           iconColor="#64748b"
           title="Điều khoản"
           type="link"
-          onPress={() => {
-            Alert.alert(
-              "Điều khoản",
-              "Điều khoản sử dụng và chính sách bảo mật của Hệ thống Cứu hộ.",
-            );
-          }}
+          onPress={() => router.push("/(pages)/terms")}
         />
         <SettingItem
           iconName="information-circle-outline"
@@ -413,6 +424,7 @@ export default function Setting() {
           {/* Nút Xóa tài khoản: chữ nhỏ, màu xám, nằm dưới cùng */}
           <TouchableOpacity
             activeOpacity={0.6}
+            onPress={handleRequestDeleteAccount}
             className="items-center justify-center pt-4 mt-2"
           >
             <Text className="text-xs font-medium text-slate-400 dark:text-slate-500 underline">
@@ -427,6 +439,32 @@ export default function Setting() {
 
       {/* Change Password BottomSheetModal — chỉ mount khi đã đăng nhập */}
       {isAuthenticated && <ChangePasswordModal ref={changePasswordSheetRef} />}
+
+      <AppModal
+        visible={dialogConfig !== null}
+        title={dialogConfig?.title || ""}
+        description={dialogConfig?.description}
+        onClose={() => setDialogConfig(null)}
+      >
+        <Button
+          title={dialogConfig?.onConfirm ? "Hủy" : "Đóng"}
+          variant="outline"
+          onPress={() => setDialogConfig(null)}
+          className="flex-1"
+        />
+        {dialogConfig?.onConfirm && (
+          <Button
+            title={dialogConfig.confirmText || "Xác nhận"}
+            variant={dialogConfig.confirmVariant || "primary"}
+            onPress={() => {
+              const action = dialogConfig.onConfirm;
+              setDialogConfig(null);
+              action?.();
+            }}
+            className="flex-1"
+          />
+        )}
+      </AppModal>
     </ScreenContainer>
   );
 }

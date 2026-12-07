@@ -1,16 +1,15 @@
+import AppModal from "@/components/common/AppModal";
 import Button from "@/components/common/Button";
 import { useAppTheme } from "@/constants/theme";
 import type { MapPointDetailRes } from "@/types/map";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
- Modal,
  Pressable,
  Text,
  TextInput,
  View,
 } from "react-native";
-import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
 export interface RejectAssignmentModalProps {
  visible: boolean;
@@ -62,23 +61,13 @@ export default function RejectAssignmentModal({
  item?.pointType === "SOS" ? item.detail.reporterPhone : undefined;
 
  return (
- <Modal
- transparent
- statusBarTranslucent
- animationType="fade"
+ <AppModal
  visible={visible}
- onRequestClose={handleClose}
- >
- <KeyboardAvoidingView
- behavior="padding"
- className="flex-1 justify-center items-center bg-black/60 px-5"
- >
- <View
- style={{ backgroundColor: theme.colors.surface }}
- className="w-full rounded-2xl p-5 border border-slate-100 dark:border-slate-800"
- >
- {/* Header */}
- <View className="flex-row items-center mb-3">
+ onClose={handleClose}
+ dismissable={!loading}
+ avoidKeyboard
+ header={
+ <View className="flex-row items-center mb-1">
  <View className="h-10 w-10 rounded-full bg-red-500/15 items-center justify-center mr-3">
  <Ionicons
  name="close-circle-outline"
@@ -95,7 +84,9 @@ export default function RejectAssignmentModal({
  </Text>
  </View>
  </View>
-
+ }
+ body={
+ <>
  {/* Thông tin vắn tắt nhiệm vụ */}
  {(address || phone) && (
  <View className="mb-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 p-2.5 border border-slate-100 dark:border-slate-800">
@@ -163,7 +154,7 @@ export default function RejectAssignmentModal({
  </View>
 
  {/* Reason Input */}
- <View className="mb-4">
+ <View>
  <TextInput
  multiline
  numberOfLines={3}
@@ -177,32 +168,27 @@ export default function RejectAssignmentModal({
  textAlignVertical: "top",
  minHeight: 70,
  }}
- className="p-3 rounded-xl text-xs border border-gray-200 dark:border-gray-700"
+ className="p-3 rounded-md text-xs border border-gray-200 dark:border-gray-700"
  />
  </View>
-
- {/* Action Buttons */}
- <View className="flex-row gap-3">
- <View className="flex-1">
+ </>
+ }
+ >
  <Button
  title="Quay lại"
  variant="outline"
  onPress={handleClose}
  disabled={loading}
+ className="flex-1"
  />
- </View>
- <View className="flex-1">
  <Button
  title="Xác nhận từ chối"
  variant="danger"
  onPress={handleConfirm}
  loading={loading}
  disabled={loading}
+ className="flex-1"
  />
- </View>
- </View>
- </View>
- </KeyboardAvoidingView>
- </Modal>
+ </AppModal>
  );
 }

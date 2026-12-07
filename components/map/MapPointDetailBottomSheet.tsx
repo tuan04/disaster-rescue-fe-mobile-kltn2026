@@ -1,3 +1,4 @@
+import AppModal from "@/components/common/AppModal";
 import Button from "@/components/common/Button";
 import Badge from "@/components/common/Badge";
 import ImagePreviewModal from "@/components/common/ImagePreviewModal";
@@ -33,7 +34,6 @@ import {
 import { makePhoneCall } from "@/helpers/phone";
 import React, { useCallback, useState } from "react";
 import {
-  Alert,
   Image,
   Pressable,
   Text,
@@ -184,6 +184,11 @@ export const MapPointDetailBottomSheet = React.forwardRef<
   const [previewImages, setPreviewImages] = useState<string[]>([]);
   const [previewIndex, setPreviewIndex] = useState<number>(0);
   const [isPreviewVisible, setIsPreviewVisible] = useState<boolean>(false);
+  const [pendingResolveHazard, setPendingResolveHazard] = useState<{
+    hazardId: string;
+    latitude: number;
+    longitude: number;
+  } | null>(null);
 
   const handleOpenImagePreview = useCallback((urls: string[], index: number) => {
     if (!urls || urls.length === 0) return;
@@ -206,33 +211,32 @@ export const MapPointDetailBottomSheet = React.forwardRef<
 
   const handleLeaderResolveHazard = (hazardId: string) => {
     if (!isRealLocation || !coords) return;
-    const { latitude, longitude } = coords;
-    Alert.alert(
-      "Xác nhận đã khắc phục",
-      "Xác nhận điểm nguy hiểm này hiện đã an toàn để xóa cảnh báo khỏi bản đồ?",
-      [
-        { text: "Hủy", style: "cancel" },
-        {
-          text: "Xác nhận",
-          onPress: async () => {
-            try {
-              await resolveHazardMutation.mutateAsync({
-                hazardId,
-                latitude,
-                longitude,
-              });
-              handleClose();
-            } catch (error: any) {
-              Toast.show({
-                type: "error",
-                text1: "Không thể cập nhật trạng thái",
-                text2: error?.message || "Vui lòng thử lại khi lại gần điểm nguy hiểm.",
-              });
-            }
-          },
-        },
-      ],
-    );
+    setPendingResolveHazard({
+      hazardId,
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+    });
+  };
+
+  const handleConfirmResolveHazard = async () => {
+    if (!pendingResolveHazard) return;
+    const { hazardId, latitude, longitude } = pendingResolveHazard;
+    try {
+      await resolveHazardMutation.mutateAsync({
+        hazardId,
+        latitude,
+        longitude,
+      });
+      setPendingResolveHazard(null);
+      handleClose();
+    } catch (error: any) {
+      setPendingResolveHazard(null);
+      Toast.show({
+        type: "error",
+        text1: "Không thể cập nhật trạng thái",
+        text2: error?.message || "Vui lòng thử lại khi lại gần điểm nguy hiểm.",
+      });
+    }
   };
 
   const renderBackdrop = useCallback(
@@ -607,6 +611,30 @@ export const MapPointDetailBottomSheet = React.forwardRef<
         initialIndex={previewIndex}
         onClose={() => setIsPreviewVisible(false)}
       />
+
+      <AppModal
+        visible={pendingResolveHazard !== null}
+        title="Xác nhận đã khắc phục"
+        description="Xác nhận điểm nguy hiểm này hiện đã an toàn để xóa cảnh báo khỏi bản đồ?"
+        dismissable={!resolveHazardMutation.isPending}
+        onClose={() => !resolveHazardMutation.isPending && setPendingResolveHazard(null)}
+      >
+        <Button
+          title="Hủy"
+          variant="outline"
+          onPress={() => setPendingResolveHazard(null)}
+          disabled={resolveHazardMutation.isPending}
+          className="flex-1"
+        />
+        <Button
+          title="Xác nhận"
+          variant="primary"
+          onPress={handleConfirmResolveHazard}
+          loading={resolveHazardMutation.isPending}
+          disabled={resolveHazardMutation.isPending}
+          className="flex-1"
+        />
+      </AppModal>
     </BottomSheetModal>
   );
 });

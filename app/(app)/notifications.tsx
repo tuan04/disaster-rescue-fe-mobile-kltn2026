@@ -1,3 +1,4 @@
+import AppModal from "@/components/common/AppModal";
 import Button from "@/components/common/Button";
 import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
@@ -19,11 +20,11 @@ import type { NotificationItem as NotificationItemType } from "@/types/notificat
 import { Ionicons } from "@expo/vector-icons";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import {
     ActivityIndicator,
-    Alert,
     FlatList,
+    Pressable,
     RefreshControl,
     Text,
     View,
@@ -39,6 +40,9 @@ export default function NotificationsScreen() {
     const dispatch = useDispatch<AppDispatch>();
 
     const { isAuthenticated } = useSelector((state: RootState) => state.auth);
+    const [deleteModal, setDeleteModal] = useState<
+        { mode: "single"; id: string } | { mode: "all" } | null
+    >(null);
 
     // 1. Infinite Query: Lấy thông báo theo từng trang (10 thông báo/trang)
     const {
@@ -110,13 +114,6 @@ export default function NotificationsScreen() {
                 text2: "Không thể đánh dấu đã đọc tất cả",
             });
         },
-        onSuccess: () => {
-            Toast.show({
-                type: "success",
-                text1: "Thành công",
-                text2: "Đã đánh dấu đọc tất cả thông báo",
-            });
-        },
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ["notifications"] });
             queryClient.invalidateQueries({ queryKey: ["notifications", "home"] });
@@ -133,13 +130,6 @@ export default function NotificationsScreen() {
                 text2: "Không thể xóa thông báo",
             });
         },
-        onSuccess: () => {
-            Toast.show({
-                type: "success",
-                text1: "Thành công",
-                text2: "Đã xóa thông báo",
-            });
-        },
         onSettled: () => {
             queryClient.invalidateQueries({ queryKey: ["notifications"] });
             queryClient.invalidateQueries({ queryKey: ["notifications", "home"] });
@@ -154,13 +144,6 @@ export default function NotificationsScreen() {
                 type: "error",
                 text1: "Lỗi",
                 text2: "Không thể xóa tất cả thông báo",
-            });
-        },
-        onSuccess: () => {
-            Toast.show({
-                type: "success",
-                text1: "Thành công",
-                text2: "Đã xóa toàn bộ thông báo",
             });
         },
         onSettled: () => {
@@ -217,31 +200,23 @@ export default function NotificationsScreen() {
 
     // Xác nhận xóa 1 thông báo
     const confirmDeleteItem = (id: string) => {
-        Alert.alert("Xác nhận xóa", "Bạn có chắc chắn muốn xóa thông báo này?", [
-            { text: "Hủy", style: "cancel" },
-            {
-                text: "Xóa",
-                style: "destructive",
-                onPress: () => deleteMutation.mutate(id),
-            },
-        ]);
+        setDeleteModal({ mode: "single", id });
     };
 
     // Xác nhận xóa toàn bộ thông báo
     const confirmDeleteAll = () => {
         if (notifications.length === 0) return;
-        Alert.alert(
-            "Xóa tất cả thông báo",
-            "Bạn có chắc muốn xóa toàn bộ thông báo không? Hành động này không thể hoàn tác.",
-            [
-                { text: "Hủy", style: "cancel" },
-                {
-                    text: "Xóa tất cả",
-                    style: "destructive",
-                    onPress: () => deleteAllMutation.mutate(),
-                },
-            ],
-        );
+        setDeleteModal({ mode: "all" });
+    };
+
+    const handleConfirmDelete = () => {
+        if (!deleteModal) return;
+        if (deleteModal.mode === "single") {
+            deleteMutation.mutate(deleteModal.id);
+        } else {
+            deleteAllMutation.mutate();
+        }
+        setDeleteModal(null);
     };
 
     // Xác nhận đánh dấu đọc tất cả
@@ -254,36 +229,47 @@ export default function NotificationsScreen() {
         <ScreenContainer
             scrollable={false}
             noPaddingHorizontal
-            className="flex-1 bg-background"
+            style={{ backgroundColor: theme.colors.surface }}
+            className="flex-1"
             header={
                 <Header
                     showBackButton={false}
                     title="Thông báo"
                     right={
                         isAuthenticated ? (
-                            <View className="flex-row items-center space-x-1 gap-1.5">
+                            <View className="flex-row items-center gap-2">
                                 {unreadCount > 0 && (
-                                    <Button
-                                        title="Đọc hết"
-                                        size="sm"
-                                        variant="ghost"
+                                    <Pressable
                                         onPress={confirmMarkAllRead}
-                                        loading={markAllReadMutation.isPending}
-                                        icon={<Ionicons name="checkmark-done" size={16} color="#ffffff" />}
-                                        className="h-9 min-h-0 px-3 rounded-full bg-white/20 border border-white/30"
-                                        labelClassName="text-xs font-semibold text-white"
-                                    />
+                                        disabled={markAllReadMutation.isPending}
+                                        className="h-9 flex-row items-center justify-center rounded-full bg-white/20 border border-white/30 px-3 active:opacity-70"
+                                    >
+                                        {markAllReadMutation.isPending ? (
+                                            <ActivityIndicator size="small" color="#ffffff" />
+                                        ) : (
+                                            <>
+                                                <Ionicons name="checkmark-done" size={16} color="#ffffff" />
+                                                <Text className="ml-1.5 text-xs font-semibold text-white">
+                                                    Đọc hết
+                                                </Text>
+                                            </>
+                                        )}
+                                    </Pressable>
                                 )}
 
                                 {notifications.length > 0 && (
-                                    <Button
-                                        size="sm"
-                                        variant="ghost"
+                                    <Pressable
                                         onPress={confirmDeleteAll}
-                                        loading={deleteAllMutation.isPending}
-                                        icon={<Ionicons name="trash-outline" size={18} color="#ffffff" />}
-                                        className="h-9 w-9 min-h-0 px-0 rounded-full bg-white/20 border border-white/30"
-                                    />
+                                        disabled={deleteAllMutation.isPending}
+                                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                        className="h-9 w-9 items-center justify-center rounded-full bg-white/20 border border-white/30 active:opacity-70"
+                                    >
+                                        {deleteAllMutation.isPending ? (
+                                            <ActivityIndicator size="small" color="#ffffff" />
+                                        ) : (
+                                            <Ionicons name="trash-outline" size={18} color="#ffffff" />
+                                        )}
+                                    </Pressable>
                                 )}
                             </View>
                         ) : null
@@ -370,6 +356,34 @@ export default function NotificationsScreen() {
                     }
                 />
             )}
+
+            <AppModal
+                visible={deleteModal !== null}
+                title={
+                    deleteModal?.mode === "all"
+                        ? "Xóa tất cả thông báo"
+                        : "Xác nhận xóa"
+                }
+                description={
+                    deleteModal?.mode === "all"
+                        ? "Bạn có chắc muốn xóa toàn bộ thông báo không? Hành động này không thể hoàn tác."
+                        : "Bạn có chắc chắn muốn xóa thông báo này?"
+                }
+                onClose={() => setDeleteModal(null)}
+            >
+                <Button
+                    title="Hủy"
+                    variant="outline"
+                    onPress={() => setDeleteModal(null)}
+                    className="flex-1"
+                />
+                <Button
+                    title={deleteModal?.mode === "all" ? "Xóa tất cả" : "Xóa"}
+                    variant="danger"
+                    onPress={handleConfirmDelete}
+                    className="flex-1"
+                />
+            </AppModal>
         </ScreenContainer>
     );
 }
