@@ -383,6 +383,20 @@ export default function Setting() {
         headerClassName="px-3 mb-1"
       >
         <SettingItem
+          iconName="call-outline"
+          iconColor="#dc2626"
+          title="Số điện thoại khẩn cấp"
+          type="link"
+          onPress={() => router.push("/(pages)/emergency-contacts")}
+        />
+        <SettingItem
+          iconName="book-outline"
+          iconColor="#2563eb"
+          title="Hướng dẫn & Kỹ năng"
+          type="link"
+          onPress={() => router.push("/(pages)/guide")}
+        />
+        <SettingItem
           iconName="chatbubble-ellipses-outline"
           iconColor="#10b981"
           title="Góp ý / Báo lỗi"
