@@ -1,6 +1,7 @@
 import Button from "@/components/common/Button";
 import Badge from "@/components/common/Badge";
 import ImagePreviewModal from "@/components/common/ImagePreviewModal";
+import { ShimmerBar, useShimmerAnimation } from "@/components/common/ShimmerBar";
 import SheetDetailRow from "@/components/map/SheetDetailRow";
 import {
   emergencyLevelLabel,
@@ -32,7 +33,6 @@ import {
 import { makePhoneCall } from "@/helpers/phone";
 import React, { useCallback, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   Image,
   Pressable,
@@ -45,6 +45,99 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
 
 const LEADER_OBSERVATION_BUFFER_METERS = 150;
+
+const SKELETON_ROWS = [
+  { labelWidth: "32%" as const, valueWidth: 92, valueHeight: 24, radius: 12 },
+  { labelWidth: "28%" as const, valueWidth: "54%" as const, valueHeight: 14, radius: 6 },
+  { labelWidth: "34%" as const, valueWidth: "42%" as const, valueHeight: 14, radius: 6 },
+  { labelWidth: "26%" as const, valueWidth: 100, valueHeight: 24, radius: 12 },
+];
+
+function MapPointDetailSkeleton({
+  onClose,
+  iconColor,
+}: {
+  onClose: () => void;
+  iconColor: string;
+}) {
+  const shimmerAnim = useShimmerAnimation();
+
+  return (
+    <View>
+      <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
+        <ShimmerBar
+          shimmerAnim={shimmerAnim}
+          width="48%"
+          height={22}
+          borderRadius={6}
+          sweepDistance={320}
+        />
+        <Pressable
+          onPress={onClose}
+          className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 items-center justify-center active:opacity-70"
+        >
+          <Ionicons name="close" size={18} color={iconColor} />
+        </Pressable>
+      </View>
+
+      <View className="mt-1">
+        {SKELETON_ROWS.map((row, index) => (
+          <View
+            key={index}
+            className="flex-row items-center justify-between py-2.5 border-b border-gray-100 dark:border-gray-800"
+          >
+            <ShimmerBar
+              shimmerAnim={shimmerAnim}
+              width={row.labelWidth}
+              height={14}
+              borderRadius={6}
+            />
+            <ShimmerBar
+              shimmerAnim={shimmerAnim}
+              width={row.valueWidth}
+              height={row.valueHeight}
+              borderRadius={row.radius}
+              sweepDistance={280}
+            />
+          </View>
+        ))}
+
+        <View className="py-2.5 border-b border-gray-100 dark:border-gray-800 gap-2">
+          <ShimmerBar
+            shimmerAnim={shimmerAnim}
+            width="24%"
+            height={14}
+            borderRadius={6}
+          />
+          <ShimmerBar
+            shimmerAnim={shimmerAnim}
+            width="100%"
+            height={14}
+            borderRadius={6}
+            sweepDistance={360}
+          />
+          <ShimmerBar
+            shimmerAnim={shimmerAnim}
+            width="72%"
+            height={14}
+            borderRadius={6}
+            sweepDistance={320}
+          />
+        </View>
+      </View>
+
+      <View className="mt-5">
+        <ShimmerBar
+          shimmerAnim={shimmerAnim}
+          width="100%"
+          height={44}
+          borderRadius={12}
+          sweepDistance={360}
+        />
+      </View>
+    </View>
+  );
+}
 
 export interface MapPointDetailBottomSheetProps {
   pointId: string | null;
@@ -318,53 +411,53 @@ export const MapPointDetailBottomSheet = React.forwardRef<
         backgroundColor: theme.colors.outline || "#9CA3AF",
       }}
     >
-      {isLoading && (
-        <View className="items-center justify-center py-12">
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text className="mt-3 text-sm text-text-muted font-medium">
-            Đang tải thông tin chi tiết...
-          </Text>
-        </View>
-      )}
-
-      {isError && !isLoading && (
-        <View className="items-center justify-center p-6 py-12">
-          <Ionicons name="alert-circle-outline" size={48} color={theme.colors.error} />
-          <Text className="mt-2 text-base font-bold text-text">
-            Không thể tải thông tin
-          </Text>
-          <Text className="mt-1 text-center text-xs text-text-muted">
-            Đã có lỗi xảy ra khi lấy dữ liệu điểm thảm họa này.
-          </Text>
-          <Button
-            title="Thử lại"
-            onPress={() => refetch()}
-            variant="danger"
-            className="mt-4 min-h-[40px]"
-          />
-        </View>
-      )}
-
-      {detail && !isLoading && (
+      {Boolean(pointId) && (
         <BottomSheetScrollView
           contentContainerStyle={{
             padding: 16,
             paddingBottom: insets.bottom + 24,
           }}
         >
-          <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
-            <Text className="text-title font-bold text-text">
-              {pointTypeLabel[detail.pointType]}
-            </Text>
-            <Pressable
-              onPress={handleClose}
-              className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 items-center justify-center active:opacity-70"
-            >
-              <Ionicons name="close" size={18} color={theme.colors.onSurface} />
-            </Pressable>
-          </View>
+          {isLoading && (
+            <MapPointDetailSkeleton
+              onClose={handleClose}
+              iconColor={theme.colors.onSurface}
+            />
+          )}
 
-          {renderDetailContent(detail)}
+          {isError && !isLoading && (
+            <View className="items-center justify-center p-6 py-8">
+              <Ionicons name="alert-circle-outline" size={48} color={theme.colors.error} />
+              <Text className="mt-2 text-base font-bold text-text">
+                Không thể tải thông tin
+              </Text>
+              <Text className="mt-1 text-center text-xs text-text-muted">
+                Đã có lỗi xảy ra khi lấy dữ liệu điểm thảm họa này.
+              </Text>
+              <Button
+                title="Thử lại"
+                onPress={() => refetch()}
+                variant="danger"
+                className="mt-4 min-h-[40px]"
+              />
+            </View>
+          )}
+
+          {detail && !isLoading && (
+            <>
+              <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
+                <Text className="text-title font-bold text-text">
+                  {pointTypeLabel[detail.pointType]}
+                </Text>
+                <Pressable
+                  onPress={handleClose}
+                  className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 items-center justify-center active:opacity-70"
+                >
+                  <Ionicons name="close" size={18} color={theme.colors.onSurface} />
+                </Pressable>
+              </View>
+
+              {renderDetailContent(detail)}
 
           {(() => {
             const phone = getPhone(detail);
@@ -503,6 +596,8 @@ export const MapPointDetailBottomSheet = React.forwardRef<
               </View>
             );
           })()}
+            </>
+          )}
         </BottomSheetScrollView>
       )}
 

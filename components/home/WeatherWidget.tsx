@@ -1,4 +1,5 @@
 import Section from "@/components/common/Section";
+import { ShimmerBar, useShimmerAnimation } from "@/components/common/ShimmerBar";
 import { useAppTheme } from "@/constants/theme";
 import {
   formatPercent,
@@ -9,71 +10,12 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import React, { useEffect, useRef } from "react";
-import { Animated, Easing, Pressable, Text, View, type DimensionValue } from "react-native";
-
-interface ShimmerBarProps {
-  shimmerAnim: Animated.Value;
-  width: DimensionValue;
-  height: number;
-  borderRadius?: number;
-  baseColor: string;
-  highlightColor: string;
-}
-
-function ShimmerBar({
-  shimmerAnim,
-  width,
-  height,
-  borderRadius = 6,
-  baseColor,
-  highlightColor,
-}: ShimmerBarProps) {
-  const translateX = shimmerAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-140, 220],
-  });
-
-  return (
-    <View
-      style={{
-        width,
-        height,
-        borderRadius,
-        backgroundColor: baseColor,
-        overflow: "hidden",
-      }}
-    >
-      <Animated.View
-        style={{
-          position: "absolute",
-          top: 0,
-          bottom: 0,
-          width: 72,
-          backgroundColor: highlightColor,
-          transform: [{ translateX }, { skewX: "-18deg" }],
-        }}
-      />
-    </View>
-  );
-}
+import React from "react";
+import { Pressable, Text, View } from "react-native";
 
 function WeatherWidgetSkeleton() {
   const theme = useAppTheme();
-  const shimmerAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.timing(shimmerAnim, {
-        toValue: 1,
-        duration: 1300,
-        easing: Easing.inOut(Easing.ease),
-        useNativeDriver: true,
-      }),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [shimmerAnim]);
+  const shimmerAnim = useShimmerAnimation();
 
   const baseColor = theme.dark
     ? "rgba(255, 255, 255, 0.12)"
