@@ -2,18 +2,17 @@ import Button from "@/components/common/Button";
 import FormInput from "@/components/common/FormInput";
 import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
-import SearchBar from "@/components/common/SearchBar";
 import SegmentedTabs, {
   type SegmentedTabItem,
 } from "@/components/common/SegmentedTabs";
-import LocationSuggestionList from "@/components/sos/LocationSuggestionList";
+import MapLocationPickerModal from "@/components/map/MapLocationPickerModal";
 import ReliefSupplySelector from "@/components/sos/ReliefSupplySelector";
+import { useAppTheme } from "@/constants/theme";
 import {
   type CreateSOSInput,
   hasPendingSelfSOSRequest,
 } from "@/database/sos-request.repository";
 import { useSubmitSOSMutation } from "@/hooks/queries/useSOSQueries";
-import { resolveAddress, searchGoongAutocomplete } from "@/services/dispatch.service";
 import {
   EMERGENCY_SMS_RECIPIENT,
   sendEmergencySOSviaSMS,
@@ -21,17 +20,18 @@ import {
 } from "@/services/sms.service";
 import { SOSLocalSaveError } from "@/services/sos-sync.service";
 import type { RootState } from "@/store";
-import type { GoongPrediction, SOSFormValues } from "@/types/sos";
+import type { SOSFormValues } from "@/types/sos";
 import { sosRequestSchema } from "@/validations/sosValidation";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { yupResolver } from "@hookform/resolvers/yup";
 import { router } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  Pressable,
   Text,
   View,
 } from "react-native";
@@ -40,9 +40,15 @@ import { useSelector } from "react-redux";
 
 type LocationMode = "CURRENT_GPS" | "MANUAL_SEARCH";
 
+interface ManualLocationState {
+  latitude: number;
+  longitude: number;
+  address: string;
+}
+
 const LOCATION_TABS: SegmentedTabItem<LocationMode>[] = [
   { key: "CURRENT_GPS", label: "Vị trí của tôi (GPS)", icon: "navigate" },
-  { key: "MANUAL_SEARCH", label: "Hỗ trợ người khác", icon: "search" },
+  { key: "MANUAL_SEARCH", label: "Hỗ trợ người khác", icon: "location-outline" },
 ];
 
 function offerEmergencySMS(
@@ -77,24 +83,16 @@ function offerEmergencySMS(
 }
 
 export default function SOSRequestScreen() {
+  const theme = useAppTheme();
   const userPhone = useSelector((state: RootState) => state.auth.user?.phone);
 
   const [locationMode, setLocationMode] = useState<LocationMode>("CURRENT_GPS");
   const [selectedSupplies, setSelectedSupplies] = useState<string[]>([]);
   const [hasPendingSelf, setHasPendingSelf] = useState(false);
+  const [isMapPickerVisible, setIsMapPickerVisible] = useState(false);
+  // Lưu riêng tọa độ của tab "Hỗ trợ người khác" để không bị GPS bản thân ghi đè
+  const [manualLocation, setManualLocation] = useState<ManualLocationState | null>(null);
   const submitMutation = useSubmitSOSMutation();
-
-  // Search Address Goong states
-  const [searchQuery, setSearchQuery] = useState("");
-  const [suggestions, setSuggestions] = useState<GoongPrediction[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [selectedLocationCoords, setSelectedLocationCoords] = useState<{
-    lat: number;
-    lng: number;
-  } | null>(null);
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const skipSearchRef = useRef(false);
 
   // Lấy coords và cờ vị trí thật từ Redux store
   const { coords: gpsCoords, isRealLocation } = useSelector(
@@ -144,96 +142,38 @@ export default function SOSRequestScreen() {
     }
   }, [userPhone, setValue]);
 
-  // Cập nhật tọa độ từ GPS thiết bị khi dùng chế độ GPS (không gọi API bên ngoài)
+  // Đồng bộ tọa độ form theo đúng tab đang chọn, tách biệt hoàn toàn giữa GPS cá nhân và vị trí hỗ trợ người khác
   useEffect(() => {
     if (locationMode === "CURRENT_GPS") {
       if (isRealLocation && gpsCoords?.latitude && gpsCoords?.longitude) {
         setValue("latitude", gpsCoords.latitude);
         setValue("longitude", gpsCoords.longitude);
         setValue("locationAddress", "Vị trí GPS hiện tại của thiết bị");
-      } else if (!isRealLocation) {
+      } else {
         setValue("latitude", 0);
         setValue("longitude", 0);
         setValue("locationAddress", "");
       }
+      return;
+    }
+
+    if (manualLocation) {
+      setValue("latitude", manualLocation.latitude, { shouldValidate: true });
+      setValue("longitude", manualLocation.longitude, { shouldValidate: true });
+      setValue("locationAddress", manualLocation.address);
+    } else {
+      setValue("latitude", 0);
+      setValue("longitude", 0);
+      setValue("locationAddress", "");
     }
   }, [
     locationMode,
     isRealLocation,
     gpsCoords?.latitude,
     gpsCoords?.longitude,
+    manualLocation,
     setValue,
   ]);
-
-  // Debounce (400ms) gọi API Goong Autocomplete khi gõ từ khóa kèm AbortController
-  useEffect(() => {
-    if (locationMode !== "MANUAL_SEARCH") return;
-
-    if (skipSearchRef.current) {
-      skipSearchRef.current = false;
-      return;
-    }
-
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-
-    const trimmedQuery = searchQuery.trim();
-    if (!trimmedQuery || trimmedQuery.length < 2) {
-      setSuggestions([]);
-      setIsSearching(false);
-      return;
-    }
-
-    let isCurrent = true;
-    setIsSearching(true);
-
-    debounceTimerRef.current = setTimeout(async () => {
-      const controller = new AbortController();
-      abortControllerRef.current = controller;
-
-      try {
-        const userLoc =
-          gpsCoords?.latitude && gpsCoords?.longitude
-            ? { latitude: gpsCoords.latitude, longitude: gpsCoords.longitude }
-            : undefined;
-
-        const results = await searchGoongAutocomplete(
-          trimmedQuery,
-          userLoc,
-          controller.signal,
-        );
-        if (isCurrent && !controller.signal.aborted) {
-          setSuggestions(results);
-        }
-      } catch (err: any) {
-        if (
-          isCurrent &&
-          !controller.signal.aborted &&
-          err?.name !== "CanceledError"
-        ) {
-          console.error("Lỗi tìm kiếm gợi ý địa chỉ Goong:", err);
-        }
-      } finally {
-        if (isCurrent && !controller.signal.aborted) {
-          setIsSearching(false);
-        }
-      }
-    }, 400);
-
-    return () => {
-      isCurrent = false;
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-    };
-  }, [searchQuery, locationMode, gpsCoords?.latitude, gpsCoords?.longitude]);
 
   const toggleSupply = useCallback((supply: string) => {
     setSelectedSupplies((prev) =>
@@ -247,44 +187,34 @@ export default function SOSRequestScreen() {
     setSelectedSupplies([]);
   }, []);
 
-  // Xử lý khi chọn một địa chỉ gợi ý từ Goong: gọi Geocode API để lấy tọa độ GPS chính xác
-  const handleSelectSuggestion = useCallback(
-    async (suggestion: GoongPrediction) => {
-      setIsSearching(true);
-      try {
-        const { latitude, longitude, address } = await resolveAddress(suggestion.description);
-        setValue("latitude", latitude);
-        setValue("longitude", longitude);
-        setValue("locationAddress", address);
-        setSelectedLocationCoords({ lat: latitude, lng: longitude });
-        setSuggestions([]);
-        skipSearchRef.current = true;
-        setSearchQuery(address);
-        Toast.show({ type: "success", text1: "Đã xác định vị trí", text2: address });
-      } catch (err) {
-        console.error("Lỗi lấy tọa độ từ địa chỉ:", err);
-        Toast.show({
-          type: "error",
-          text1: "Lỗi định vị",
-          text2: "Không thể lấy tọa độ của địa chỉ này.",
-        });
-      } finally {
-        setIsSearching(false);
-      }
+  const handleConfirmManualLocation = useCallback(
+    (loc: { latitude: number; longitude: number; address: string }) => {
+      setManualLocation({
+        latitude: loc.latitude,
+        longitude: loc.longitude,
+        address: loc.address,
+      });
+      setIsMapPickerVisible(false);
     },
-    [setValue],
+    [],
   );
 
   // Xử lý khi validation thất bại (chưa có tọa độ)
-  const onInvalid = useCallback((formErrors: any) => {
-    if (formErrors.latitude || formErrors.longitude) {
-      Toast.show({
-        type: "warning",
-        text1: "Chưa có vị trí",
-        text2: "Vui lòng bật GPS để gửi cứu hộ.",
-      });
-    }
-  }, []);
+  const onInvalid = useCallback(
+    (formErrors: any) => {
+      if (formErrors.latitude || formErrors.longitude) {
+        Toast.show({
+          type: "warning",
+          text1: "Chưa có vị trí",
+          text2:
+            locationMode === "CURRENT_GPS"
+              ? "Vui lòng bật GPS để gửi cứu hộ."
+              : "Vui lòng bấm vào ô vị trí để chọn điểm cần hỗ trợ trên bản đồ.",
+        });
+      }
+    },
+    [locationMode],
+  );
 
   const onSubmit = (data: SOSFormValues) => {
     if (submitMutation.isPending) return;
@@ -331,6 +261,11 @@ export default function SOSRequestScreen() {
     });
   };
 
+  const manualLocationError =
+    locationMode === "MANUAL_SEARCH"
+      ? errors.latitude?.message || errors.longitude?.message
+      : undefined;
+
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -355,13 +290,7 @@ export default function SOSRequestScreen() {
             tabs={LOCATION_TABS}
             variant="underline"
             activeTab={locationMode}
-            onChangeTab={(mode) => {
-              setLocationMode(mode);
-              if (mode === "CURRENT_GPS") {
-                setSuggestions([]);
-                setSelectedLocationCoords(null);
-              }
-            }}
+            onChangeTab={setLocationMode}
           />
 
           {/* Thông báo nếu đã có ca cứu hộ cho bản thân đang chờ xử lý */}
@@ -374,45 +303,55 @@ export default function SOSRequestScreen() {
             </View>
           )}
 
-          {/* Tab 2: Manual Goong Search */}
+          {/* Tab 2: Giả lập ô nhập vị trí giống màn hình báo cáo điểm nguy hiểm, bấm vào mở bản đồ */}
           {locationMode === "MANUAL_SEARCH" && (
             <View className="mt-4">
-              <SearchBar
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-                onClear={() => {
-                  setSearchQuery("");
-                  setSuggestions([]);
-                  setSelectedLocationCoords(null);
-                  setValue("latitude", 0);
-                  setValue("longitude", 0);
-                  setValue("locationAddress", "");
-                }}
-                placeholder="Nhập tên đường, phường/xã, quận/huyện..."
-                isLoading={isSearching}
-              />
+              <Text
+                className={`mb-1.5 text-sm font-medium ${
+                  manualLocationError
+                    ? "text-danger"
+                    : "text-slate-600 dark:text-slate-300"
+                }`}
+              >
+                Vị trí người cần hỗ trợ <Text className="text-danger">*</Text>
+              </Text>
 
-              {/* Danh sách gợi ý từ Goong */}
-              <LocationSuggestionList
-                suggestions={suggestions}
-                onSelectSuggestion={handleSelectSuggestion}
-              />
+              <Pressable
+                onPress={() => setIsMapPickerVisible(true)}
+                className={`flex-row items-center h-[48px] rounded-xl border px-3 bg-surface active:opacity-80 ${
+                  manualLocationError
+                    ? "border-danger"
+                    : "border-slate-300 dark:border-slate-700"
+                }`}
+              >
+                <MaterialCommunityIcons
+                  name="map-marker-outline"
+                  size={20}
+                  color={theme.colors.danger}
+                  style={{ marginRight: 10 }}
+                />
+                <Text
+                  className={`flex-1 text-base ${
+                    manualLocation?.address ? "text-text" : "text-text-muted"
+                  }`}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {manualLocation?.address || "Chọn vị trí cần hỗ trợ trên bản đồ"}
+                </Text>
+                <Ionicons
+                  name="chevron-forward"
+                  size={18}
+                  color={theme.colors.textMuted}
+                  style={{ marginLeft: 8 }}
+                />
+              </Pressable>
 
-              {/* Thông tin tọa độ sau khi chọn địa chỉ qua Goong */}
-              {selectedLocationCoords && (
-                <View className="mt-2.5 flex-row items-center rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 dark:border-emerald-900/60 dark:bg-emerald-950/30">
-                  <Ionicons name="checkmark-circle" size={16} color="#059669" />
-                  <View className="ml-2 flex-1">
-                    <Text className="text-xs font-bold text-emerald-800 dark:text-emerald-200">
-                    Đã xác định tọa độ:
-                    </Text>
-                    <Text className="text-[11px] text-emerald-700 dark:text-emerald-300">
-                      Tọa độ: {selectedLocationCoords.lat.toFixed(5)},{" "}
-                      {selectedLocationCoords.lng.toFixed(5)}
-                    </Text>
-                  </View>
-                </View>
-              )}
+              {manualLocationError ? (
+                <Text className="mt-1 text-sm text-danger">
+                  {manualLocationError}
+                </Text>
+              ) : null}
             </View>
           )}
         </View>
@@ -495,6 +434,19 @@ export default function SOSRequestScreen() {
           />
         </View>
       </ScreenContainer>
+
+      <MapLocationPickerModal
+        visible={isMapPickerVisible}
+        initialLatitude={manualLocation?.latitude ?? gpsCoords?.latitude}
+        initialLongitude={manualLocation?.longitude ?? gpsCoords?.longitude}
+        userLatitude={gpsCoords?.latitude}
+        userLongitude={gpsCoords?.longitude}
+        hasRealUserLocation={isRealLocation}
+        pinColor={theme.colors.danger}
+        confirmButtonVariant="danger"
+        onClose={() => setIsMapPickerVisible(false)}
+        onConfirm={handleConfirmManualLocation}
+      />
     </KeyboardAvoidingView>
   );
 }
