@@ -18,6 +18,7 @@ export function useForegroundLocationWatcher() {
     let disposed = false;
     let generation = 0;
     let lastHeading = 0;
+    let lastHeadingTime = 0;
     let position: Location.LocationSubscription | undefined;
     let heading: Location.LocationSubscription | undefined;
     let pending: Promise<boolean> | undefined;
@@ -91,9 +92,14 @@ export function useForegroundLocationWatcher() {
         if (!heading) {
           const sub = await Location.watchHeadingAsync(({ trueHeading, magHeading }) => {
             if (!current()) return;
-            const angle = Math.round(trueHeading >= 0 ? trueHeading : magHeading);
-            if (angle >= 0 && Math.abs(angle - lastHeading) >= 3) {
+            const rawHeading = trueHeading >= 0 ? trueHeading : magHeading;
+            if (!Number.isFinite(rawHeading) || rawHeading < 0) return;
+            const angle = ((Math.round(rawHeading) % 360) + 360) % 360;
+            const now = Date.now();
+            const angularDiff = Math.abs(((angle - lastHeading + 540) % 360) - 180);
+            if (angularDiff >= 5 && now - lastHeadingTime >= 250) {
               lastHeading = angle;
+              lastHeadingTime = now;
               dispatch(setHeading(angle));
             }
           }).catch(() => undefined);
