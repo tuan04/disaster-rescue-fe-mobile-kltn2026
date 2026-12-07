@@ -10,7 +10,7 @@ export default function SheetDetailRow({ label, value }: SheetDetailRowProps) {
   if (value === undefined || value === null || value === "") return null;
 
   return (
-    <View className="flex-row items-start justify-between py-2.5 border-b border-gray-100 dark:border-gray-800">
+    <View className="flex-row items-start justify-between py-2.5">
       <Text className="text-sm font-medium text-text">
         {label}
       </Text>

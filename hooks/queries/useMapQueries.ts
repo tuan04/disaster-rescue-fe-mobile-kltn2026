@@ -58,6 +58,7 @@ export function useMapPointDetailQuery(
       return await getMapPointDetail(pointId);
     },
     enabled: Boolean(pointId) && (options?.enabled ?? true),
+    staleTime: 30_000,
   });
 }
 

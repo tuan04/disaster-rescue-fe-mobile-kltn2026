@@ -30,6 +30,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 
@@ -123,6 +124,7 @@ export default function MapLocationPickerModal({
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const accentColor = pinColor || theme.colors.warning;
+  const [isRadiusInputFocused, setIsRadiusInputFocused] = useState(false);
 
   const cameraRef = useRef<CameraRef>(null);
   const geocodeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -180,7 +182,11 @@ export default function MapLocationPickerModal({
   }, []);
 
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      setIsRadiusInputFocused(false);
+      return;
+    }
+    setIsRadiusInputFocused(false);
     setPickedLat(startLat);
     setPickedLng(startLng);
     setPickedRadiusText(
@@ -202,7 +208,11 @@ export default function MapLocationPickerModal({
 
   // Debounce tìm kiếm địa chỉ Goong Autocomplete
   useEffect(() => {
-    if (!visible) return;
+    if (!visible) {
+      setIsRadiusInputFocused(false);
+      return;
+    }
+    setIsRadiusInputFocused(false);
 
     if (skipSearchRef.current) {
       skipSearchRef.current = false;
@@ -374,6 +384,7 @@ export default function MapLocationPickerModal({
   return (
     <Modal
       visible={visible}
+      statusBarTranslucent
       animationType="slide"
       presentationStyle="fullScreen"
       onRequestClose={onClose}
@@ -484,7 +495,12 @@ export default function MapLocationPickerModal({
         </View>
 
         {/* Bottom Overlay: Nút định vị dịch xuống phía trên card + Card xác nhận */}
-        <View className="absolute bottom-0 left-0 right-0">
+        <KeyboardAvoidingView
+          behavior="padding"
+          enabled={isRadiusInputFocused}
+          keyboardVerticalOffset={-insets.bottom}
+          className="absolute bottom-0 left-0 right-0"
+        >
           {hasRealUserLocation && userLatitude && userLongitude ? (
             <View className="items-end px-4 mb-3">
               <Pressable
@@ -539,6 +555,8 @@ export default function MapLocationPickerModal({
                     <TextInput
                       value={pickedRadiusText}
                       onChangeText={(text) => setPickedRadiusText(text.replace(/[^0-9]/g, ""))}
+                      onFocus={() => setIsRadiusInputFocused(true)}
+                      onBlur={() => setIsRadiusInputFocused(false)}
                       placeholder="Khác (10-1000)"
                       placeholderTextColor={theme.colors.textMuted}
                       keyboardType="numeric"
@@ -590,7 +608,7 @@ export default function MapLocationPickerModal({
               className="w-full"
             />
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </View>
     </Modal>
   );

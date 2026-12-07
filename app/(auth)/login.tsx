@@ -12,12 +12,15 @@ import type { LoginFormValues } from "@/types/auth";
 import { getMyProfile } from "@/services/user.service";
 import { loginSchema } from "@/validations/registerValidation";
 import { yupResolver } from "@hookform/resolvers/yup";
+import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useForm } from "react-hook-form";
-import { Text, View } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 import Toast from "react-native-toast-message";
 import { useDispatch } from "react-redux";
+
+const appLogo = require("@/assets/images/vung_an_toan_logo.png");
 
 export default function LoginScreen() {
   const dispatch = useDispatch<AppDispatch>();
@@ -78,18 +81,20 @@ export default function LoginScreen() {
   };
 
   return (
-    <ScreenContainer>
-      <View className="mb-6 items-end">
-        <TextLink
-          title="Bỏ qua"
-          align="right"
-          onPress={() => router.replace("/(app)")}
-        />
-      </View>
+    <ScreenContainer scrollable keyboardAware>
+      <View className="flex-1 justify-center py-6">
+        <View className="mb-6 items-center">
+          <View className="h-32 w-32 overflow-hidden rounded-full">
+            <Image
+              source={appLogo}
+              className="h-full w-full"
+              resizeMode="cover"
+            />
+          </View>
+        </View>
 
-      <View className="flex-1 justify-center">
-        <Text className="text-3xl font-bold text-slate-900">Đăng nhập</Text>
-        <Text className="mt-2 text-slate-600">
+        <Text className="text-2xl font-bold text-text">Đăng nhập</Text>
+        <Text className="mt-2 text-text-muted">
           Nhập số điện thoại và mật khẩu để tiếp tục.
         </Text>
 
@@ -131,6 +136,26 @@ export default function LoginScreen() {
           onPress={() => router.push("/(auth)/register")}
           className="mt-6"
         />
+
+        <View className="my-6 flex-row items-center">
+          <View className="h-[1px] flex-1 bg-slate-200 dark:bg-slate-700" />
+          <Text className="mx-3 text-xs font-medium text-text-muted">Hoặc</Text>
+          <View className="h-[1px] flex-1 bg-slate-200 dark:bg-slate-700" />
+        </View>
+
+        <View className="items-center">
+          <Pressable
+            onPress={() => router.replace("/(app)")}
+            className="items-center active:opacity-75"
+          >
+            <View className="h-12 w-12 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+              <Ionicons name="person-outline" size={22} color="#64748b" />
+            </View>
+            <Text className="mt-2 text-xs font-medium text-text-muted">
+              Sử dụng với tư cách khách
+            </Text>
+          </Pressable>
+        </View>
       </View>
     </ScreenContainer>
   );

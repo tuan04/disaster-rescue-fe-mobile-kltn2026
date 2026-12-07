@@ -1,12 +1,14 @@
-import { Spacing } from "@/constants/theme";
-import React from "react";
+import { Spacing, useTheme } from "@/constants/theme";
+import { BottomTabBarHeightContext } from "@react-navigation/bottom-tabs";
+import React, { useContext } from "react";
 import { ScrollView, StyleSheet, View, ViewStyle } from "react-native";
-import { useTheme } from "@/constants/theme";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { EdgeInsets, useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface Props {
   children: React.ReactNode | ((insets: EdgeInsets) => React.ReactNode);
   scrollable?: boolean;
+  keyboardAware?: boolean;
   style?: ViewStyle;
   isEdgeToEdge?: boolean;
   className?: string;
@@ -17,6 +19,7 @@ interface Props {
 export default function ScreenContainer({
   children,
   scrollable = false,
+  keyboardAware = false,
   style,
   isEdgeToEdge = false,
   className,
@@ -25,18 +28,24 @@ export default function ScreenContainer({
 }: Props) {
   const theme = useTheme();
   const insets = useSafeAreaInsets(); // Lấy số đo tai thỏ
+  const tabBarHeight = useContext(BottomTabBarHeightContext);
+  // Nếu màn hình nằm trong Tabs thì TabBar đã tự xử lý vùng đáy (tránh tạo khoảng trống trên navbar)
+  const effectiveBottomInset = tabBarHeight !== undefined ? 0 : insets.bottom;
 
-  // Khung gốc bọc ngoài cùng: Nếu không tràn viền thì đẩy paddingTop theo tai thỏ (Status Bar)
+  // Khung gốc bọc ngoài cùng: Nếu không tràn viền thì chừa sẵn vùng tai thỏ và thanh điều hướng hệ thống
   const containerStyle = [
     styles.baseContainer,
     { backgroundColor: theme.colors.background },
-    !isEdgeToEdge && { paddingTop: insets.top },
+    !isEdgeToEdge && {
+      paddingTop: insets.top,
+      paddingBottom: effectiveBottomInset,
+    },
   ];
 
-  // Nội dung bên trong: Chỉ chứa spacing lề chuẩn
+  // Nội dung bên trong: Chỉ chứa spacing lề chuẩn (không cộng trùng insets.bottom)
   const paddingStyle = !isEdgeToEdge && {
     paddingTop: header ? Spacing.sm : Spacing.screenVertical,
-    paddingBottom: insets.bottom + Spacing.screenVertical,
+    paddingBottom: Spacing.screenVertical,
     paddingHorizontal: noPaddingHorizontal ? 0 : Spacing.screenHorizontal,
   };
 
@@ -64,14 +73,26 @@ export default function ScreenContainer({
     <View style={containerStyle} className="flex-1">
       {header}
       {scrollable ? (
-        <ScrollView
-          contentContainerStyle={scrollableContentStyle}
-          className={className}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {renderChildren()}
-        </ScrollView>
+        keyboardAware ? (
+          <KeyboardAwareScrollView
+            bottomOffset={24}
+            contentContainerStyle={scrollableContentStyle}
+            className={className}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {renderChildren()}
+          </KeyboardAwareScrollView>
+        ) : (
+          <ScrollView
+            contentContainerStyle={scrollableContentStyle}
+            className={className}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {renderChildren()}
+          </ScrollView>
+        )
       ) : (
         <View style={nonScrollableContentStyle} className={className}>
           {renderChildren()}

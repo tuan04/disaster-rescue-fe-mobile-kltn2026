@@ -1,11 +1,8 @@
+import AppModal from "@/components/common/AppModal";
 import Button from "@/components/common/Button";
 import { useAppTheme } from "@/constants/theme";
-import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
   Pressable,
   Text,
   TextInput,
@@ -52,32 +49,25 @@ export default function CancelMissionModal({
   };
 
   return (
-    <Modal
-      transparent
-      animationType="fade"
+    <AppModal
       visible={visible}
-      onRequestClose={handleClose}
-    >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        className="flex-1 justify-center items-center bg-black/60 px-5"
-      >
-        <View
-          style={{ backgroundColor: theme.colors.surface }}
-          className="w-full rounded-xl p-5"
-        >
-          {/* Header */}
-          <View className="flex-row items-center mb-3">
-            <View className="flex-1">
-              <Text className="text-lg font-bold text-danger">
-                Xác nhận hủy ca cứu hộ
-              </Text>
-              <Text className="text-xs text-text-muted mt-0.5">
-                Yêu cầu sẽ được chuyển về hàng đợi để đội khác tiếp nhận
-              </Text>
-            </View>
+      onClose={handleClose}
+      dismissable={!loading}
+      avoidKeyboard
+      header={
+        <View className="flex-row items-center mb-1">
+          <View className="flex-1">
+            <Text className="text-lg font-bold text-danger">
+              Xác nhận hủy ca cứu hộ
+            </Text>
+            <Text className="text-xs text-text-muted mt-0.5">
+              Yêu cầu sẽ được chuyển về hàng đợi để đội khác tiếp nhận
+            </Text>
           </View>
-
+        </View>
+      }
+      body={
+        <>
           {/* Quick reasons chips */}
           <Text className="text-xs font-semibold text-text-muted mb-2">
             Chọn nhanh lý do hủy:
@@ -110,7 +100,7 @@ export default function CancelMissionModal({
           </View>
 
           {/* Reason Input */}
-          <View className="mb-4">
+          <View>
             <TextInput
               multiline
               numberOfLines={3}
@@ -124,30 +114,27 @@ export default function CancelMissionModal({
                 textAlignVertical: "top",
                 minHeight: 70,
               }}
-              className="p-3 rounded-2xl text-sm border border-gray-200 dark:border-gray-700"
+              className="p-3 rounded-md text-sm border border-gray-200 dark:border-gray-700"
             />
           </View>
-
-          {/* Buttons */}
-          <View className="flex-row gap-3">
-            <Button
-              title="Quay lại"
-              variant="outline"
-              onPress={handleClose}
-              disabled={loading}
-              className="flex-1"
-            />
-            <Button
-              title="Hủy ca"
-              variant="danger"
-              onPress={handleConfirm}
-              loading={loading}
-              disabled={loading || !reason.trim()}
-              className="flex-1"
-            />
-          </View>
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+        </>
+      }
+    >
+      <Button
+        title="Quay lại"
+        variant="outline"
+        onPress={handleClose}
+        disabled={loading}
+        className="flex-1"
+      />
+      <Button
+        title="Hủy ca"
+        variant="danger"
+        onPress={handleConfirm}
+        loading={loading}
+        disabled={loading || !reason.trim()}
+        className="flex-1"
+      />
+    </AppModal>
   );
 }

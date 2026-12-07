@@ -81,6 +81,7 @@ export const UTILITIES: UtilityItem[] = [
     icon: "call-outline",
     color: ColorTokens.light.danger,
     bgColor: "bg-danger/10",
+    route: "/(pages)/emergency-contacts",
   },
   {
     id: "guide",
@@ -88,6 +89,7 @@ export const UTILITIES: UtilityItem[] = [
     icon: "book-outline",
     color: ColorTokens.light.primary,
     bgColor: "bg-primary/10",
+    route: "/(pages)/guide",
   },
 ];
 

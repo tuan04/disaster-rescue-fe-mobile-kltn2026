@@ -2,7 +2,7 @@ import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import SearchBar from "@/components/common/SearchBar";
 import MapPointDetailBottomSheet from "@/components/map/MapPointDetailBottomSheet";
-import SosPointItem from "@/components/map/SosPointItem";
+import MapPointCard from "@/components/map/MapPointCard";
 import { calculateDistanceKm } from "@/helpers/route";
 import { useAppTheme } from "@/constants/theme";
 import { useMapPointsQuery } from "@/hooks/queries";
@@ -230,7 +230,7 @@ export default function SosPointScreen() {
  keyExtractor={(item) => item.id}
  showsVerticalScrollIndicator={false}
  renderItem={({ item }) => (
- <SosPointItem item={item} onPress={handleOpenDetail} />
+ <MapPointCard item={item} onPress={handleOpenDetail} />
  )}
  refreshControl={
  <RefreshControl

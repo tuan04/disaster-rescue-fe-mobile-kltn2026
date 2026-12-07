@@ -125,27 +125,35 @@ function MapPointMarker({ point, onPress, sharedPulseAnim }: MapPointMarkerProps
       anchor="center"
       onPress={() => onPress?.(point)}
     >
-      {point.pointType === "HAZARD" ? (
-        <View className="w-7 h-7 rounded-full bg-white/95 items-center justify-center border border-red-500 elevation-4">
+      <View style={styles.markerTouchContainer}>
+        {point.pointType === "HAZARD" ? (
+          <View className="w-7 h-7 rounded-full bg-white/95 items-center justify-center border border-red-500 elevation-4">
+            <Image
+              className="w-4 h-4"
+              source={iconDetails.iconUrl}
+              resizeMode="contain"
+            />
+          </View>
+        ) : (
           <Image
-            className="w-4 h-4"
+            className="w-6 h-6"
             source={iconDetails.iconUrl}
             resizeMode="contain"
           />
-        </View>
-      ) : (
-        <Image
-          className="w-6 h-6"
-          source={iconDetails.iconUrl}
-          resizeMode="contain"
-        />
-      )}
+        )}
+      </View>
     </Marker>
   );
 }
 
 const styles = StyleSheet.create({
   sosContainer: {
+    width: 44,
+    height: 44,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  markerTouchContainer: {
     width: 44,
     height: 44,
     justifyContent: "center",

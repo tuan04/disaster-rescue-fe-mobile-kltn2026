@@ -23,6 +23,10 @@ export default function PagesLayout() {
       <Stack.Screen name="team-rescue-history" />
       <Stack.Screen name="team-invitations" />
       <Stack.Screen name="profile" />
+      <Stack.Screen name="emergency-contacts" />
+      <Stack.Screen name="guide" />
+      <Stack.Screen name="feedback" />
+      <Stack.Screen name="terms" />
     </Stack>
   );
 }

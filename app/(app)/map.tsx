@@ -139,8 +139,10 @@ export default function MapScreen() {
     }, []);
 
     const handleMarkerPress = useCallback((point: MapPointRes) => {
-        Keyboard.dismiss();
-        setSuggestions([]);
+        if (Keyboard.isVisible()) {
+            Keyboard.dismiss();
+        }
+        setSuggestions((prev) => (prev.length > 0 ? [] : prev));
         setSelectedPointId(point.id);
         detailSheetRef.current?.present();
     }, []);

@@ -76,7 +76,7 @@ export default function VerifyResetOtpScreen() {
   return (
     <SafeAreaView className="flex-1 bg-slate-50">
       <View className="flex-1 justify-center px-6 py-8">
-        <Text className="text-3xl font-bold text-slate-900">Xác thực OTP</Text>
+        <Text className="text-2xl font-bold text-slate-900">Xác thực OTP</Text>
         <Text className="mt-2 text-slate-600">
           Nhập mã OTP 6 số đã gửi đến{" "}
           {phoneNumber ? String(phoneNumber) : "số điện thoại của bạn"}.

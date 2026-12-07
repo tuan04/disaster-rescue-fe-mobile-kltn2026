@@ -1,5 +1,8 @@
+import AppModal from "@/components/common/AppModal";
 import Button from "@/components/common/Button";
 import Badge from "@/components/common/Badge";
+import ImagePreviewModal from "@/components/common/ImagePreviewModal";
+import { ShimmerBar, useShimmerAnimation } from "@/components/common/ShimmerBar";
 import SheetDetailRow from "@/components/map/SheetDetailRow";
 import {
   emergencyLevelLabel,
@@ -29,13 +32,12 @@ import {
   BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
 import { makePhoneCall } from "@/helpers/phone";
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useState } from "react";
 import {
-  ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useTheme } from "@/constants/theme";
@@ -43,6 +45,99 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSelector } from "react-redux";
 
 const LEADER_OBSERVATION_BUFFER_METERS = 150;
+
+const SKELETON_ROWS = [
+  { labelWidth: "32%" as const, valueWidth: 92, valueHeight: 24, radius: 12 },
+  { labelWidth: "28%" as const, valueWidth: "54%" as const, valueHeight: 14, radius: 6 },
+  { labelWidth: "34%" as const, valueWidth: "42%" as const, valueHeight: 14, radius: 6 },
+  { labelWidth: "26%" as const, valueWidth: 100, valueHeight: 24, radius: 12 },
+];
+
+function MapPointDetailSkeleton({
+  onClose,
+  iconColor,
+}: {
+  onClose: () => void;
+  iconColor: string;
+}) {
+  const shimmerAnim = useShimmerAnimation();
+
+  return (
+    <View>
+      <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
+        <ShimmerBar
+          shimmerAnim={shimmerAnim}
+          width="48%"
+          height={22}
+          borderRadius={6}
+          sweepDistance={320}
+        />
+        <Pressable
+          onPress={onClose}
+          className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 items-center justify-center active:opacity-70"
+        >
+          <Ionicons name="close" size={18} color={iconColor} />
+        </Pressable>
+      </View>
+
+      <View className="mt-1">
+        {SKELETON_ROWS.map((row, index) => (
+          <View
+            key={index}
+            className="flex-row items-center justify-between py-2.5 border-b border-gray-100 dark:border-gray-800"
+          >
+            <ShimmerBar
+              shimmerAnim={shimmerAnim}
+              width={row.labelWidth}
+              height={14}
+              borderRadius={6}
+            />
+            <ShimmerBar
+              shimmerAnim={shimmerAnim}
+              width={row.valueWidth}
+              height={row.valueHeight}
+              borderRadius={row.radius}
+              sweepDistance={280}
+            />
+          </View>
+        ))}
+
+        <View className="py-2.5 border-b border-gray-100 dark:border-gray-800 gap-2">
+          <ShimmerBar
+            shimmerAnim={shimmerAnim}
+            width="24%"
+            height={14}
+            borderRadius={6}
+          />
+          <ShimmerBar
+            shimmerAnim={shimmerAnim}
+            width="100%"
+            height={14}
+            borderRadius={6}
+            sweepDistance={360}
+          />
+          <ShimmerBar
+            shimmerAnim={shimmerAnim}
+            width="72%"
+            height={14}
+            borderRadius={6}
+            sweepDistance={320}
+          />
+        </View>
+      </View>
+
+      <View className="mt-5">
+        <ShimmerBar
+          shimmerAnim={shimmerAnim}
+          width="100%"
+          height={44}
+          borderRadius={12}
+          sweepDistance={360}
+        />
+      </View>
+    </View>
+  );
+}
 
 export interface MapPointDetailBottomSheetProps {
   pointId: string | null;
@@ -58,6 +153,7 @@ export const MapPointDetailBottomSheet = React.forwardRef<
 >(({ pointId, onDismiss, snapPoints: customSnapPoints, onRescue, isAccepting = false }, ref) => {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const auth = useSelector((state: RootState) => state.auth);
   const isAuthenticated = auth?.isAuthenticated;
   const user = auth?.user;
@@ -74,10 +170,7 @@ export const MapPointDetailBottomSheet = React.forwardRef<
     myTeam.status !== "DISBANDED",
   );
 
-  const snapPoints = useMemo(
-    () => customSnapPoints || ["60%", "90%"],
-    [customSnapPoints],
-  );
+  const maxDynamicContentSize = Math.round(windowHeight * 0.9);
 
   const {
     data: detail,
@@ -88,6 +181,21 @@ export const MapPointDetailBottomSheet = React.forwardRef<
   const { coords, isRealLocation } = useLocation();
   const voteHazardMutation = useVoteHazardResolvedMutation();
   const resolveHazardMutation = useResolveHazardReportMutation();
+  const [previewImages, setPreviewImages] = useState<string[]>([]);
+  const [previewIndex, setPreviewIndex] = useState<number>(0);
+  const [isPreviewVisible, setIsPreviewVisible] = useState<boolean>(false);
+  const [pendingResolveHazard, setPendingResolveHazard] = useState<{
+    hazardId: string;
+    latitude: number;
+    longitude: number;
+  } | null>(null);
+
+  const handleOpenImagePreview = useCallback((urls: string[], index: number) => {
+    if (!urls || urls.length === 0) return;
+    setPreviewImages(urls);
+    setPreviewIndex(index);
+    setIsPreviewVisible(true);
+  }, []);
 
   const handleVoteHazardResolved = async (hazardId: string) => {
     try {
@@ -103,33 +211,32 @@ export const MapPointDetailBottomSheet = React.forwardRef<
 
   const handleLeaderResolveHazard = (hazardId: string) => {
     if (!isRealLocation || !coords) return;
-    const { latitude, longitude } = coords;
-    Alert.alert(
-      "Xác nhận đã khắc phục",
-      "Xác nhận điểm nguy hiểm này hiện đã an toàn để xóa cảnh báo khỏi bản đồ?",
-      [
-        { text: "Hủy", style: "cancel" },
-        {
-          text: "Xác nhận",
-          onPress: async () => {
-            try {
-              await resolveHazardMutation.mutateAsync({
-                hazardId,
-                latitude,
-                longitude,
-              });
-              handleClose();
-            } catch (error: any) {
-              Toast.show({
-                type: "error",
-                text1: "Không thể cập nhật trạng thái",
-                text2: error?.message || "Vui lòng thử lại khi lại gần điểm nguy hiểm.",
-              });
-            }
-          },
-        },
-      ],
-    );
+    setPendingResolveHazard({
+      hazardId,
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+    });
+  };
+
+  const handleConfirmResolveHazard = async () => {
+    if (!pendingResolveHazard) return;
+    const { hazardId, latitude, longitude } = pendingResolveHazard;
+    try {
+      await resolveHazardMutation.mutateAsync({
+        hazardId,
+        latitude,
+        longitude,
+      });
+      setPendingResolveHazard(null);
+      handleClose();
+    } catch (error: any) {
+      setPendingResolveHazard(null);
+      Toast.show({
+        type: "error",
+        text1: "Không thể cập nhật trạng thái",
+        text2: error?.message || "Vui lòng thử lại khi lại gần điểm nguy hiểm.",
+      });
+    }
   };
 
   const renderBackdrop = useCallback(
@@ -241,12 +348,19 @@ export const MapPointDetailBottomSheet = React.forwardRef<
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
                   {data.detail.imageUrls.map((imgUrl, index) => (
-                    <Image
+                    <Pressable
                       key={index}
-                      source={{ uri: imgUrl }}
-                      className="h-20 w-20 rounded-lg bg-surface"
-                      resizeMode="cover"
-                    />
+                      onPress={() =>
+                        handleOpenImagePreview(data.detail.imageUrls ?? [], index)
+                      }
+                      className="active:opacity-75"
+                    >
+                      <Image
+                        source={{ uri: imgUrl }}
+                        className="h-20 w-20 rounded-md bg-surface"
+                        resizeMode="cover"
+                      />
+                    </Pressable>
                   ))}
                 </View>
               </View>
@@ -286,9 +400,14 @@ export const MapPointDetailBottomSheet = React.forwardRef<
   return (
     <BottomSheetModal
       ref={ref}
-      snapPoints={snapPoints}
+      snapPoints={customSnapPoints}
+      enableDynamicSizing={!customSnapPoints}
+      maxDynamicContentSize={maxDynamicContentSize}
       backdropComponent={renderBackdrop}
-      onDismiss={onDismiss}
+      onDismiss={() => {
+        setIsPreviewVisible(false);
+        onDismiss?.();
+      }}
       backgroundStyle={{
         backgroundColor: theme.colors.surface,
       }}
@@ -296,53 +415,53 @@ export const MapPointDetailBottomSheet = React.forwardRef<
         backgroundColor: theme.colors.outline || "#9CA3AF",
       }}
     >
-      {isLoading && (
-        <View className="flex-1 items-center justify-center py-12">
-          <ActivityIndicator size="large" color={theme.colors.primary} />
-          <Text className="mt-3 text-sm text-text-muted font-medium">
-            Đang tải thông tin chi tiết...
-          </Text>
-        </View>
-      )}
-
-      {isError && !isLoading && (
-        <View className="flex-1 items-center justify-center p-6 py-12">
-          <Ionicons name="alert-circle-outline" size={48} color={theme.colors.error} />
-          <Text className="mt-2 text-base font-bold text-text">
-            Không thể tải thông tin
-          </Text>
-          <Text className="mt-1 text-center text-xs text-text-muted">
-            Đã có lỗi xảy ra khi lấy dữ liệu điểm thảm họa này.
-          </Text>
-          <Button
-            title="Thử lại"
-            onPress={() => refetch()}
-            variant="danger"
-            className="mt-4 min-h-[40px]"
-          />
-        </View>
-      )}
-
-      {detail && !isLoading && (
+      {Boolean(pointId) && (
         <BottomSheetScrollView
           contentContainerStyle={{
             padding: 16,
             paddingBottom: insets.bottom + 24,
           }}
         >
-          <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
-            <Text className="text-title font-bold text-text">
-              {pointTypeLabel[detail.pointType]}
-            </Text>
-            <Pressable
-              onPress={handleClose}
-              className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 items-center justify-center active:opacity-70"
-            >
-              <Ionicons name="close" size={18} color={theme.colors.onSurface} />
-            </Pressable>
-          </View>
+          {isLoading && (
+            <MapPointDetailSkeleton
+              onClose={handleClose}
+              iconColor={theme.colors.onSurface}
+            />
+          )}
 
-          {renderDetailContent(detail)}
+          {isError && !isLoading && (
+            <View className="items-center justify-center p-6 py-8">
+              <Ionicons name="alert-circle-outline" size={48} color={theme.colors.error} />
+              <Text className="mt-2 text-base font-bold text-text">
+                Không thể tải thông tin
+              </Text>
+              <Text className="mt-1 text-center text-xs text-text-muted">
+                Đã có lỗi xảy ra khi lấy dữ liệu điểm thảm họa này.
+              </Text>
+              <Button
+                title="Thử lại"
+                onPress={() => refetch()}
+                variant="danger"
+                className="mt-4 min-h-[40px]"
+              />
+            </View>
+          )}
+
+          {detail && !isLoading && (
+            <>
+              <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
+                <Text className="text-title font-bold text-text">
+                  {pointTypeLabel[detail.pointType]}
+                </Text>
+                <Pressable
+                  onPress={handleClose}
+                  className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 items-center justify-center active:opacity-70"
+                >
+                  <Ionicons name="close" size={18} color={theme.colors.onSurface} />
+                </Pressable>
+              </View>
+
+              {renderDetailContent(detail)}
 
           {(() => {
             const phone = getPhone(detail);
@@ -481,8 +600,41 @@ export const MapPointDetailBottomSheet = React.forwardRef<
               </View>
             );
           })()}
+            </>
+          )}
         </BottomSheetScrollView>
       )}
+
+      <ImagePreviewModal
+        visible={isPreviewVisible}
+        images={previewImages}
+        initialIndex={previewIndex}
+        onClose={() => setIsPreviewVisible(false)}
+      />
+
+      <AppModal
+        visible={pendingResolveHazard !== null}
+        title="Xác nhận đã khắc phục"
+        description="Xác nhận điểm nguy hiểm này hiện đã an toàn để xóa cảnh báo khỏi bản đồ?"
+        dismissable={!resolveHazardMutation.isPending}
+        onClose={() => !resolveHazardMutation.isPending && setPendingResolveHazard(null)}
+      >
+        <Button
+          title="Hủy"
+          variant="outline"
+          onPress={() => setPendingResolveHazard(null)}
+          disabled={resolveHazardMutation.isPending}
+          className="flex-1"
+        />
+        <Button
+          title="Xác nhận"
+          variant="primary"
+          onPress={handleConfirmResolveHazard}
+          loading={resolveHazardMutation.isPending}
+          disabled={resolveHazardMutation.isPending}
+          className="flex-1"
+        />
+      </AppModal>
     </BottomSheetModal>
   );
 });

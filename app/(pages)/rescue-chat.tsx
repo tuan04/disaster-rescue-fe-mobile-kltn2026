@@ -1,6 +1,5 @@
 import Button from "@/components/common/Button";
 import Header from "@/components/common/Header";
-import ScreenContainer from "@/components/common/ScreenContainer";
 import { useAppTheme } from "@/constants/theme";
 import { useRescueChat } from "@/hooks/useRescueChat";
 import type { RescueChatMessage } from "@/types/chat";
@@ -10,13 +9,12 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 
@@ -136,23 +134,23 @@ export default function RescueChatScreen() {
       : "Đang kết nối lại...";
 
   return (
-    <ScreenContainer
-      noPaddingHorizontal={true}
-      style={{ paddingTop: 0, paddingBottom: 0 }}
-      className="flex-1 bg-background"
-      header={
-        <Header
-          title={headerTitle}
-          subtitle={headerSubtitle}
-          onBackPress={() => router.back()}
-        />
-      }
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: theme.colors.background,
+        paddingTop: insets.top,
+      }}
     >
+      <Header
+        title={headerTitle}
+        subtitle={headerSubtitle}
+        onBackPress={() => router.back()}
+      />
 
       <KeyboardAvoidingView
         className="flex-1"
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={0}
+        behavior="padding"
+        keyboardVerticalOffset={-insets.bottom}
       >
         {isLoading ? (
           <View className="flex-1 items-center justify-center px-6">
@@ -209,6 +207,11 @@ export default function RescueChatScreen() {
             onContentSizeChange={() =>
               listRef.current?.scrollToEnd({ animated: false })
             }
+            onLayout={() => {
+              if (messages.length > 0) {
+                listRef.current?.scrollToEnd({ animated: false });
+              }
+            }}
           />
         )}
 
@@ -260,6 +263,6 @@ export default function RescueChatScreen() {
           </View>
         ) : null}
       </KeyboardAvoidingView>
-    </ScreenContainer>
+    </View>
   );
 }

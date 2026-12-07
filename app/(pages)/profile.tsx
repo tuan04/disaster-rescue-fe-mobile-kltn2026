@@ -4,6 +4,7 @@ import FormInput from "@/components/common/FormInput";
 import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import Section from "@/components/common/Section";
+import { SheetDetailRow } from "@/components/map/SheetDetailRow";
 import { Spacing, useAppTheme } from "@/constants/theme";
 import {
   useMyProfileQuery,
@@ -97,12 +98,8 @@ type ProfileFormValues = {
 
 type FixedInfoItem = {
   key: string;
-  icon?: keyof typeof Ionicons.glyphMap;
   label: string;
   value: string;
-  locked?: boolean;
-  valueClassName?: string;
-  labelClassName?: string;
 };
 
 export default function ProfileScreen() {
@@ -232,30 +229,20 @@ export default function ProfileScreen() {
   const fixedInfoItems: FixedInfoItem[] = [
     {
       key: "phone",
-      icon: "call-outline",
       label: "Số điện thoại đăng nhập",
       value: profile?.phone || "Chưa có",
-      locked: true,
-      valueClassName: "font-mono text-xs font-bold text-slate-800 dark:text-slate-200",
     },
     {
       key: "role",
-      icon: "shield-outline",
       label: "Vai trò hệ thống",
       value: roleMeta.label,
-      locked: true,
-      valueClassName: "text-xs font-semibold text-slate-800 dark:text-slate-200",
     },
     ...(volunteer?.cccdNumber
       ? [
           {
             key: "cccd",
-            icon: "id-card-outline" as const,
             label: "Số CCCD / CMND",
             value: volunteer.cccdNumber,
-            locked: true,
-            valueClassName:
-              "font-mono text-xs font-medium text-slate-800 dark:text-slate-200",
           },
         ]
       : []),
@@ -263,12 +250,8 @@ export default function ProfileScreen() {
       ? [
           {
             key: "team",
-            icon: "people-outline" as const,
             label: "Đội cứu hộ",
             value: volunteer.teamName,
-            locked: true,
-            valueClassName:
-              "text-xs font-semibold text-sky-700 dark:text-sky-300",
           },
         ]
       : []),
@@ -276,29 +259,20 @@ export default function ProfileScreen() {
       ? [
           {
             key: "teamRole",
-            icon: "ribbon-outline" as const,
             label: "Vai trò trong đội",
             value:
               volunteer.currentRoleInTeam === "LEADER"
                 ? "Đội trưởng"
                 : "Thành viên",
-            valueClassName:
-              "text-xs font-medium text-slate-700 dark:text-slate-300",
           },
         ]
       : []),
-    {
-      key: "accountId",
-      label: "Mã tài khoản",
-      value: profile?.id || "---",
-      labelClassName: "text-[11px] text-slate-400",
-      valueClassName: "font-mono text-[10px] text-slate-400",
-    },
   ];
 
   return (
     <ScreenContainer
       scrollable={true}
+      keyboardAware={true}
       noPaddingHorizontal
       style={{ paddingTop: 0 }}
       header={
@@ -364,7 +338,6 @@ export default function ProfileScreen() {
                 label={roleMeta.label}
                 variant={roleMeta.variant}
                 size="sm"
-                icon="shield-checkmark"
               />
               {volunteer?.verifiedStatus && (
                 <Badge
@@ -416,7 +389,7 @@ export default function ProfileScreen() {
                       key={opt.value}
                       activeOpacity={0.7}
                       onPress={() => setSex(opt.value)}
-                      className={`flex-1 flex-row items-center justify-center py-2.5 px-3 rounded-xl border transition-colors ${
+                      className={`flex-1 flex-row items-center justify-center py-2.5 px-3 rounded-xl border ${
                         isSelected
                           ? "border-primary bg-primary/10 dark:bg-primary/20"
                           : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
@@ -516,40 +489,14 @@ export default function ProfileScreen() {
               </Text>
             }
           >
-            <View className="gap-2">
-              {fixedInfoItems.map((item, idx) => {
-                const isLast = idx === fixedInfoItems.length - 1;
-                return (
-                  <View
-                    key={item.key}
-                    className={`flex-row items-center justify-between py-2.5 ${
-                      isLast
-                        ? ""
-                        : "border-b border-slate-100 dark:border-slate-800/60"
-                    }`}
-                  >
-                    <View className="flex-row items-center gap-2.5">
-                      {item.icon ? (
-                        <Ionicons name={item.icon} size={16} color="#64748b" />
-                      ) : null}
-                      <Text
-                        className={
-                          item.labelClassName ||
-                          "text-xs text-slate-500 dark:text-slate-400"
-                        }
-                      >
-                        {item.label}
-                      </Text>
-                    </View>
-                    <View className="flex-row items-center gap-1.5">
-                      <Text className={item.valueClassName}>{item.value}</Text>
-                      {item.locked ? (
-                        <Ionicons name="lock-closed" size={12} color="#94a3b8" />
-                      ) : null}
-                    </View>
-                  </View>
-                );
-              })}
+            <View>
+              {fixedInfoItems.map((item) => (
+                <SheetDetailRow
+                  key={item.key}
+                  label={item.label}
+                  value={item.value}
+                />
+              ))}
             </View>
           </Section>
 

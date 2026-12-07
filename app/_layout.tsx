@@ -1,6 +1,7 @@
 import { customToastConfig } from "@/components/common/CustomToast";
 import FloatingMissionPiP from "@/components/map/FloatingMissionPiP";
 import FloatingRescueChatBubble from "@/components/map/FloatingRescueChatBubble";
+import { ColorTokens } from "@/constants/theme";
 import { RescueChatBubbleProvider } from "@/contexts/RescueChatBubbleContext";
 import { ActiveMissionProvider } from "@/hooks/useActiveMission";
 import { clearTokens, getAccessToken } from "@/helpers/secureStore";
@@ -16,11 +17,14 @@ import { store } from "@/store";
 import { login, logout, setProfile } from "@/store/authSlice";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StatusBar } from "expo-status-bar";
 import { Stack, useRouter, useSegments } from "expo-router";
+import { vars } from "nativewind";
 import { useEffect } from "react";
 
-import { StatusBar, View, Appearance } from "react-native";
+import { View, Appearance } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import { Provider, useDispatch, useSelector } from "react-redux";
@@ -30,18 +34,46 @@ import "../global.css";
 
 const queryClient = new QueryClient();
 
+const LIGHT_THEME_VARS = vars({
+  "--primary": ColorTokens.light.primary,
+  "--secondary": ColorTokens.light.secondary,
+  "--background": ColorTokens.light.background,
+  "--surface": ColorTokens.light.surface,
+  "--border": ColorTokens.light.border,
+  "--danger": ColorTokens.light.danger,
+  "--success": ColorTokens.light.success,
+  "--warning": ColorTokens.light.warning,
+  "--text": ColorTokens.light.text,
+  "--text-muted": ColorTokens.light.textMuted,
+});
+
+const DARK_THEME_VARS = vars({
+  "--primary": ColorTokens.dark.primary,
+  "--secondary": ColorTokens.dark.secondary,
+  "--background": ColorTokens.dark.background,
+  "--surface": ColorTokens.dark.surface,
+  "--border": ColorTokens.dark.border,
+  "--danger": ColorTokens.dark.danger,
+  "--success": ColorTokens.dark.success,
+  "--warning": ColorTokens.dark.warning,
+  "--text": ColorTokens.dark.text,
+  "--text-muted": ColorTokens.dark.textMuted,
+});
+
 export default function RootLayout() {
   return (
     <GestureHandlerRootView className="flex-1">
-      <QueryClientProvider client={queryClient}>
-        <Provider store={store}>
-          <ActiveMissionProvider>
-            <RescueChatBubbleProvider>
-              <RootNavigator />
-            </RescueChatBubbleProvider>
-          </ActiveMissionProvider>
-        </Provider>
-      </QueryClientProvider>
+      <KeyboardProvider>
+        <QueryClientProvider client={queryClient}>
+          <Provider store={store}>
+            <ActiveMissionProvider>
+              <RescueChatBubbleProvider>
+                <RootNavigator />
+              </RescueChatBubbleProvider>
+            </ActiveMissionProvider>
+          </Provider>
+        </QueryClientProvider>
+      </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }
@@ -153,31 +185,30 @@ function RootNavigator() {
 
   return (
     <SafeAreaProvider>
-      <BottomSheetModalProvider>
-        <StatusBar
-          barStyle={isDark ? "light-content" : "dark-content"}
-        />
+      <View
+        style={[{ flex: 1 }, isDark ? DARK_THEME_VARS : LIGHT_THEME_VARS]}
+        className="flex-1 bg-background"
+      >
+        <BottomSheetModalProvider>
+          <StatusBar
+            style={isDark ? "light" : "dark"}
+          />
 
-        <View
-          className={
-            isDark
-              ? "dark flex-1 bg-background"
-              : "flex-1 bg-background"
-          }
-        >
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="index" />
-            <Stack.Screen name="(app)" />
-            <Stack.Screen name="(auth)" />
-            <Stack.Screen name="(pages)" />
-          </Stack>
-        </View>
+          <View className="flex-1 bg-background">
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="index" />
+              <Stack.Screen name="(app)" />
+              <Stack.Screen name="(auth)" />
+              <Stack.Screen name="(pages)" />
+            </Stack>
+          </View>
 
-        <FloatingMissionPiP />
-        <FloatingRescueChatBubble />
+          <FloatingMissionPiP />
+          <FloatingRescueChatBubble />
 
-        <Toast config={customToastConfig} />
-      </BottomSheetModalProvider>
+          <Toast config={customToastConfig} />
+        </BottomSheetModalProvider>
+      </View>
     </SafeAreaProvider>
   );
 }

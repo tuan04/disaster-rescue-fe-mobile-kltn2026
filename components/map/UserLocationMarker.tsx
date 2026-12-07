@@ -1,6 +1,6 @@
 import { Marker } from "@maplibre/maplibre-react-native";
-import React from "react";
-import { Image, View } from "react-native";
+import React, { useEffect, useRef } from "react";
+import { Animated, Easing, Image, View } from "react-native";
 
 interface UserLocationMarkerProps {
   id?: string;
@@ -25,11 +25,34 @@ export default function UserLocationMarker({
   coneSize = 80,
   dotSize = 18,
 }: UserLocationMarkerProps) {
+  const effectiveHeading = Math.round((heading - mapBearing + 360) % 360);
+  const currentAngleRef = useRef<number>(effectiveHeading);
+  const rotateAnim = useRef(new Animated.Value(effectiveHeading)).current;
+
+  useEffect(() => {
+    // Tính độ lệch ngắn nhất theo vòng tròn để xoay qua mốc 0°/360° không bị quay ngược vòng
+    const delta = ((effectiveHeading - currentAngleRef.current + 540) % 360) - 180;
+    if (delta === 0) return;
+
+    const nextAngle = currentAngleRef.current + delta;
+    currentAngleRef.current = nextAngle;
+
+    Animated.timing(rotateAnim, {
+      toValue: nextAngle,
+      duration: 220,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  }, [effectiveHeading, rotateAnim]);
+
   if (permissionDenied || !latitude || !longitude) {
     return null;
   }
 
-  const effectiveHeading = Math.round((heading - mapBearing + 360) % 360);
+  const rotateDeg = rotateAnim.interpolate({
+    inputRange: [0, 360],
+    outputRange: ["0deg", "360deg"],
+  });
 
   return (
     <Marker id={id} lngLat={[longitude, latitude]} anchor="center">
@@ -43,14 +66,14 @@ export default function UserLocationMarker({
       >
         {/* Vệt sáng hình cánh quạt */}
         {showHeadingCone && (
-          <View
+          <Animated.View
             style={{
               position: "absolute",
               width: coneSize,
               height: coneSize,
               alignItems: "center",
               justifyContent: "center",
-              transform: [{ rotate: `${effectiveHeading}deg` }],
+              transform: [{ rotate: rotateDeg }],
             }}
           >
             <Image
@@ -58,7 +81,7 @@ export default function UserLocationMarker({
               style={{ width: coneSize, height: coneSize }}
               resizeMode="contain"
             />
-          </View>
+          </Animated.View>
         )}
 
         {/* Chấm tròn định vị */}
