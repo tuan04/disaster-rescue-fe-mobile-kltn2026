@@ -3,7 +3,7 @@ import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import MapPointDetailBottomSheet from "@/components/map/MapPointDetailBottomSheet";
 import { calculateDistanceKm } from "@/helpers/route";
-import WarehousePointItem from "@/components/map/WarehousePointItem";
+import MapPointCard from "@/components/map/MapPointCard";
 import { useAppTheme } from "@/constants/theme";
 import { useMapPointsQuery } from "@/hooks/queries";
 import { useUserCoordinates } from "@/hooks/useLocation";
@@ -135,7 +135,7 @@ export default function WarehousePointScreen() {
  keyExtractor={(item) => item.id}
  showsVerticalScrollIndicator={false}
  renderItem={({ item }) => (
- <WarehousePointItem item={item} onPress={handleOpenDetail} />
+ <MapPointCard item={item} onPress={handleOpenDetail} />
  )}
  refreshControl={
  <RefreshControl

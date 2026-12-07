@@ -1,5 +1,6 @@
 import Button from "@/components/common/Button";
 import Badge from "@/components/common/Badge";
+import ImagePreviewModal from "@/components/common/ImagePreviewModal";
 import SheetDetailRow from "@/components/map/SheetDetailRow";
 import {
   emergencyLevelLabel,
@@ -29,13 +30,14 @@ import {
   BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
 import { makePhoneCall } from "@/helpers/phone";
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Image,
   Pressable,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useTheme } from "@/constants/theme";
@@ -58,6 +60,7 @@ export const MapPointDetailBottomSheet = React.forwardRef<
 >(({ pointId, onDismiss, snapPoints: customSnapPoints, onRescue, isAccepting = false }, ref) => {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const auth = useSelector((state: RootState) => state.auth);
   const isAuthenticated = auth?.isAuthenticated;
   const user = auth?.user;
@@ -74,10 +77,7 @@ export const MapPointDetailBottomSheet = React.forwardRef<
     myTeam.status !== "DISBANDED",
   );
 
-  const snapPoints = useMemo(
-    () => customSnapPoints || ["60%", "90%"],
-    [customSnapPoints],
-  );
+  const maxDynamicContentSize = Math.round(windowHeight * 0.9);
 
   const {
     data: detail,
@@ -88,6 +88,16 @@ export const MapPointDetailBottomSheet = React.forwardRef<
   const { coords, isRealLocation } = useLocation();
   const voteHazardMutation = useVoteHazardResolvedMutation();
   const resolveHazardMutation = useResolveHazardReportMutation();
+  const [previewImages, setPreviewImages] = useState<string[]>([]);
+  const [previewIndex, setPreviewIndex] = useState<number>(0);
+  const [isPreviewVisible, setIsPreviewVisible] = useState<boolean>(false);
+
+  const handleOpenImagePreview = useCallback((urls: string[], index: number) => {
+    if (!urls || urls.length === 0) return;
+    setPreviewImages(urls);
+    setPreviewIndex(index);
+    setIsPreviewVisible(true);
+  }, []);
 
   const handleVoteHazardResolved = async (hazardId: string) => {
     try {
@@ -241,12 +251,19 @@ export const MapPointDetailBottomSheet = React.forwardRef<
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
                   {data.detail.imageUrls.map((imgUrl, index) => (
-                    <Image
+                    <Pressable
                       key={index}
-                      source={{ uri: imgUrl }}
-                      className="h-20 w-20 rounded-lg bg-surface"
-                      resizeMode="cover"
-                    />
+                      onPress={() =>
+                        handleOpenImagePreview(data.detail.imageUrls ?? [], index)
+                      }
+                      className="active:opacity-75"
+                    >
+                      <Image
+                        source={{ uri: imgUrl }}
+                        className="h-20 w-20 rounded-md bg-surface"
+                        resizeMode="cover"
+                      />
+                    </Pressable>
                   ))}
                 </View>
               </View>
@@ -286,9 +303,14 @@ export const MapPointDetailBottomSheet = React.forwardRef<
   return (
     <BottomSheetModal
       ref={ref}
-      snapPoints={snapPoints}
+      snapPoints={customSnapPoints}
+      enableDynamicSizing={!customSnapPoints}
+      maxDynamicContentSize={maxDynamicContentSize}
       backdropComponent={renderBackdrop}
-      onDismiss={onDismiss}
+      onDismiss={() => {
+        setIsPreviewVisible(false);
+        onDismiss?.();
+      }}
       backgroundStyle={{
         backgroundColor: theme.colors.surface,
       }}
@@ -297,7 +319,7 @@ export const MapPointDetailBottomSheet = React.forwardRef<
       }}
     >
       {isLoading && (
-        <View className="flex-1 items-center justify-center py-12">
+        <View className="items-center justify-center py-12">
           <ActivityIndicator size="large" color={theme.colors.primary} />
           <Text className="mt-3 text-sm text-text-muted font-medium">
             Đang tải thông tin chi tiết...
@@ -306,7 +328,7 @@ export const MapPointDetailBottomSheet = React.forwardRef<
       )}
 
       {isError && !isLoading && (
-        <View className="flex-1 items-center justify-center p-6 py-12">
+        <View className="items-center justify-center p-6 py-12">
           <Ionicons name="alert-circle-outline" size={48} color={theme.colors.error} />
           <Text className="mt-2 text-base font-bold text-text">
             Không thể tải thông tin
@@ -483,6 +505,13 @@ export const MapPointDetailBottomSheet = React.forwardRef<
           })()}
         </BottomSheetScrollView>
       )}
+
+      <ImagePreviewModal
+        visible={isPreviewVisible}
+        images={previewImages}
+        initialIndex={previewIndex}
+        onClose={() => setIsPreviewVisible(false)}
+      />
     </BottomSheetModal>
   );
 });

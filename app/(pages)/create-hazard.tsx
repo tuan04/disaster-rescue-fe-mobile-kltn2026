@@ -1,5 +1,6 @@
 import Button from "@/components/common/Button";
 import Dropdown, { type DropdownItem } from "@/components/common/Dropdown";
+import ImagePreviewModal from "@/components/common/ImagePreviewModal";
 import { HAZARD_DANGER_RADIUS } from "@/constants/mapPointMeta";
 import FormInput from "@/components/common/FormInput";
 import Header from "@/components/common/Header";
@@ -97,6 +98,8 @@ export default function CreateHazardScreen() {
   const [imageError, setImageError] = useState<string | null>(null);
   const [displayAddress, setDisplayAddress] = useState<string>("");
   const [isResolvingAddress, setIsResolvingAddress] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState<number>(0);
+  const [isPreviewVisible, setIsPreviewVisible] = useState<boolean>(false);
 
   const {
     control,
@@ -779,11 +782,19 @@ export default function CreateHazardScreen() {
                     key={`${img.uri}-${idx}`}
                     className="relative rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-surface"
                   >
-                    <Image
-                      source={{ uri: img.uri }}
-                      className="h-[84px] w-[84px] rounded-2xl"
-                      resizeMode="cover"
-                    />
+                    <Pressable
+                      onPress={() => {
+                        setPreviewIndex(idx);
+                        setIsPreviewVisible(true);
+                      }}
+                      className="active:opacity-80"
+                    >
+                      <Image
+                        source={{ uri: img.uri }}
+                        className="h-[84px] w-[84px] rounded-2xl"
+                        resizeMode="cover"
+                      />
+                    </Pressable>
                     <Pressable
                       onPress={() => handleRemoveImage(idx)}
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -851,6 +862,13 @@ export default function CreateHazardScreen() {
         defaultRadiusMeters={HAZARD_DANGER_RADIUS[selectedHazardType]}
         onClose={() => setIsMapPickerVisible(false)}
         onConfirm={handleConfirmMapLocation}
+      />
+
+      <ImagePreviewModal
+        visible={isPreviewVisible}
+        images={selectedImages.map((img) => img.uri)}
+        initialIndex={previewIndex}
+        onClose={() => setIsPreviewVisible(false)}
       />
     </KeyboardAvoidingView>
   );

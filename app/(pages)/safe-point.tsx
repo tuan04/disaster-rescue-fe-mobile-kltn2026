@@ -3,7 +3,7 @@ import ScreenContainer from "@/components/common/ScreenContainer";
 import SearchBar from "@/components/common/SearchBar";
 import FilterPills from "@/components/common/FilterPills";
 import MapPointDetailBottomSheet from "@/components/map/MapPointDetailBottomSheet";
-import SafePointItem from "@/components/map/SafePointItem";
+import MapPointCard from "@/components/map/MapPointCard";
 import { safePointTypeLabel } from "@/constants/mapPointLables";
 import { calculateDistanceKm } from "@/helpers/route";
 import { useAppTheme } from "@/constants/theme";
@@ -158,7 +158,7 @@ export default function SafePointScreen() {
  keyExtractor={(item) => item.id}
  showsVerticalScrollIndicator={false}
  renderItem={({ item }) => (
- <SafePointItem item={item} onPress={handleOpenDetail} />
+ <MapPointCard item={item} onPress={handleOpenDetail} />
  )}
  refreshControl={
  <RefreshControl

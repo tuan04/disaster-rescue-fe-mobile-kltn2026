@@ -2,7 +2,7 @@ import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import SearchBar from "@/components/common/SearchBar";
 import FilterPills from "@/components/common/FilterPills";
-import HazardPointItem from "@/components/map/HazardPointItem";
+import MapPointCard from "@/components/map/MapPointCard";
 import MapPointDetailBottomSheet from "@/components/map/MapPointDetailBottomSheet";
 import { hazardTypeLabel } from "@/constants/mapPointLables";
 import { calculateDistanceKm } from "@/helpers/route";
@@ -159,7 +159,7 @@ export default function HazardPointScreen() {
                     keyExtractor={(item) => item.id}
                     showsVerticalScrollIndicator={false}
                     renderItem={({ item }) => (
-                        <HazardPointItem item={item} onPress={handleOpenDetail} />
+                        <MapPointCard item={item} onPress={handleOpenDetail} />
                     )}
                     refreshControl={
                         <RefreshControl

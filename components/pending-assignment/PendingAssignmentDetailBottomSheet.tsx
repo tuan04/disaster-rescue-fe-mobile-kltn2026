@@ -13,8 +13,8 @@ import {
  BottomSheetModal,
  BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
-import React, { useCallback, useMemo } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import React, { useCallback } from "react";
+import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from "react-native";
 
 export interface PendingAssignmentDetailBottomSheetProps {
  item: MapPointDetailRes | null;
@@ -45,11 +45,8 @@ export const PendingAssignmentDetailBottomSheet = React.forwardRef<
  ref,
  ) => {
  const theme = useAppTheme();
-
- const snapPoints = useMemo(
- () => customSnapPoints || ["65%", "90%"],
- [customSnapPoints],
- );
+ const { height: windowHeight } = useWindowDimensions();
+ const maxDynamicContentSize = Math.round(windowHeight * 0.9);
 
  const renderBackdrop = useCallback(
  (props: BottomSheetBackdropProps) => (
@@ -82,7 +79,9 @@ export const PendingAssignmentDetailBottomSheet = React.forwardRef<
  return (
  <BottomSheetModal
  ref={ref}
- snapPoints={snapPoints}
+ snapPoints={customSnapPoints}
+ enableDynamicSizing={!customSnapPoints}
+ maxDynamicContentSize={maxDynamicContentSize}
  backdropComponent={renderBackdrop}
  handleIndicatorStyle={{
  backgroundColor: theme.colors.outline,
