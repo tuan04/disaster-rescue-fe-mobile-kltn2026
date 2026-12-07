@@ -99,7 +99,7 @@ export default function RegisterScreen() {
         contentContainerClassName="p-6 pb-10"
         keyboardShouldPersistTaps="handled"
       >
-        <Text className="text-3xl font-bold text-slate-900">Tạo tài khoản</Text>
+        <Text className="text-2xl font-bold text-slate-900">Tạo tài khoản</Text>
         <Text className="mt-2 text-slate-600">
           Điền thông tin của bạn để đăng ký tài khoản người dân.
         </Text>

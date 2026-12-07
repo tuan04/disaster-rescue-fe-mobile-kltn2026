@@ -66,7 +66,7 @@ export default function OtpVerificationScreen() {
   return (
     <SafeAreaView className="flex-1 bg-slate-50">
       <View className="flex-1 justify-center px-6">
-        <Text className="text-3xl font-bold text-slate-900">Xác thực OTP</Text>
+        <Text className="text-2xl font-bold text-slate-900">Xác thực OTP</Text>
         <Text className="mt-3 text-slate-600">
           Nhập mã gồm 6 số đã gửi đến {phone ?? "số điện thoại của bạn"}.
         </Text>

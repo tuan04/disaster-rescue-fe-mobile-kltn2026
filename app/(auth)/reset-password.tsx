@@ -70,7 +70,7 @@ export default function ResetPasswordScreen() {
   return (
     <SafeAreaView className="flex-1 bg-slate-50">
       <View className="flex-1 justify-center px-6 py-8">
-        <Text className="text-3xl font-bold text-slate-900">
+        <Text className="text-2xl font-bold text-slate-900">
           Đặt lại mật khẩu
         </Text>
         <Text className="mt-2 text-slate-600">
