@@ -2,7 +2,6 @@ import { useAppTheme } from "@/constants/theme";
 import React from "react";
 import {
   StyleProp,
-  StyleSheet,
   Text,
   View,
   ViewStyle,

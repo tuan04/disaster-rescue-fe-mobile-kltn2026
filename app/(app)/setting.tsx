@@ -94,7 +94,7 @@ export default function Setting() {
         dispatch(logout());
         router.replace("/");
       }
-    } catch (error) {
+    } catch {
     } finally {
       setIsLoggingOut(false);
     }

@@ -389,7 +389,7 @@ export default function ProfileScreen() {
                       key={opt.value}
                       activeOpacity={0.7}
                       onPress={() => setSex(opt.value)}
-                      className={`flex-1 flex-row items-center justify-center py-2.5 px-3 rounded-xl border transition-colors ${
+                      className={`flex-1 flex-row items-center justify-center py-2.5 px-3 rounded-xl border ${
                         isSelected
                           ? "border-primary bg-primary/10 dark:bg-primary/20"
                           : "border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"

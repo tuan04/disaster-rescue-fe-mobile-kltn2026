@@ -14,7 +14,7 @@ import {
  BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
 import React, { useCallback } from "react";
-import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, Text, useWindowDimensions, View } from "react-native";
 
 export interface PendingAssignmentDetailBottomSheetProps {
  item: MapPointDetailRes | null;

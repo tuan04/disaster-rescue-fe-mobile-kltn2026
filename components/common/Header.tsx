@@ -47,14 +47,19 @@ export default function Header({
         }
     };
 
+    const headerBg = theme.dark ? theme.colors.surface : theme.colors.primary;
+    const headerTextColor = theme.dark ? theme.colors.text : theme.colors.onPrimary;
+
     return (
         <View
             style={[
                 {
-                    backgroundColor: theme.colors.primary,
+                    backgroundColor: headerBg,
                     minHeight: 56,
                     paddingHorizontal: Spacing.screenHorizontal,
                     paddingVertical: Spacing.sm,
+                    borderBottomWidth: theme.dark ? 1 : 0,
+                    borderBottomColor: theme.colors.border,
                 },
                 style,
             ]}
@@ -67,10 +72,12 @@ export default function Header({
                 ) : showBackButton ? (
                     <Pressable
                         onPress={handleBack}
-                        className="mr-3 h-10 w-10 items-center justify-center rounded-full bg-white/20 active:opacity-70"
+                        className={`mr-3 h-10 w-10 items-center justify-center rounded-full active:opacity-70 ${
+                            theme.dark ? "bg-white/10" : "bg-white/20"
+                        }`}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     >
-                        <Ionicons name="arrow-back" size={20} color={theme.colors.onPrimary} />
+                        <Ionicons name="arrow-back" size={20} color={headerTextColor} />
                     </Pressable>
                 ) : null}
             </View>
@@ -83,7 +90,7 @@ export default function Header({
                     <View>
                         {title ? (
                             <Text
-                                style={{ color: theme.colors.onPrimary }}
+                                style={{ color: headerTextColor }}
                                 className={`text-lg font-bold ${titleClassName}`}
                                 numberOfLines={1}
                             >
@@ -92,7 +99,7 @@ export default function Header({
                         ) : null}
                         {subtitle ? (
                             <Text
-                                style={{ color: theme.colors.onPrimary, opacity: 0.85 }}
+                                style={{ color: headerTextColor, opacity: theme.dark ? 0.72 : 0.85 }}
                                 className={`text-xs font-medium mt-0.5 ${subtitleClassName}`}
                                 numberOfLines={1}
                             >

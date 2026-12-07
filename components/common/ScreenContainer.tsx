@@ -1,9 +1,8 @@
-import { Spacing } from "@/constants/theme";
+import { Spacing, useTheme } from "@/constants/theme";
 import { BottomTabBarHeightContext } from "@react-navigation/bottom-tabs";
 import React, { useContext } from "react";
 import { ScrollView, StyleSheet, View, ViewStyle } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { useTheme } from "@/constants/theme";
 import { EdgeInsets, useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface Props {

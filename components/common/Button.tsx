@@ -43,12 +43,12 @@ const variantClasses: Record<
   { button: string; text: string; iconColorKey: "white" | "primary" }
 > = {
   primary: {
-    button: "bg-primary border-transparent",
+    button: "bg-primary dark:bg-red-600 border-transparent",
     text: "text-white",
     iconColorKey: "white",
   },
   secondary: {
-    button: "bg-secondary border-transparent",
+    button: "bg-secondary dark:bg-sky-600 border-transparent",
     text: "text-white",
     iconColorKey: "white",
   },
@@ -63,17 +63,17 @@ const variantClasses: Record<
     iconColorKey: "primary",
   },
   danger: {
-    button: "bg-danger border-transparent",
+    button: "bg-danger dark:bg-red-600 border-transparent",
     text: "text-white",
     iconColorKey: "white",
   },
   success: {
-    button: "bg-success border-transparent",
+    button: "bg-success dark:bg-green-600 border-transparent",
     text: "text-white",
     iconColorKey: "white",
   },
   warning: {
-    button: "bg-warning border-transparent",
+    button: "bg-warning dark:bg-amber-600 border-transparent",
     text: "text-white",
     iconColorKey: "white",
   },
