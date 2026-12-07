@@ -4,14 +4,13 @@ import type { MapPointDetailRes } from "@/types/map";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
- KeyboardAvoidingView,
  Modal,
- Platform,
  Pressable,
  Text,
  TextInput,
  View,
 } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 
 export interface RejectAssignmentModalProps {
  visible: boolean;
@@ -65,12 +64,13 @@ export default function RejectAssignmentModal({
  return (
  <Modal
  transparent
+ statusBarTranslucent
  animationType="fade"
  visible={visible}
  onRequestClose={handleClose}
  >
  <KeyboardAvoidingView
- behavior={Platform.OS === "ios" ? "padding" : undefined}
+ behavior="padding"
  className="flex-1 justify-center items-center bg-black/60 px-5"
  >
  <View

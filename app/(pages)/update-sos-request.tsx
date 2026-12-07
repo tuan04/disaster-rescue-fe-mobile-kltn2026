@@ -17,8 +17,6 @@ import React, { useCallback, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
   Alert,
-  KeyboardAvoidingView,
-  Platform,
   Text,
   View,
 } from "react-native";
@@ -202,12 +200,9 @@ export default function UpdateSOSRequestScreen() {
     (rescueStatus === "SAFE" && !!params.syncStatus && params.syncStatus !== "SYNCED");
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      className="flex-1"
-    >
-      <ScreenContainer
+    <ScreenContainer
         scrollable
+        keyboardAware
         noPaddingHorizontal
         style={{ paddingTop: 0 }}
         header={
@@ -330,6 +325,5 @@ export default function UpdateSOSRequestScreen() {
           </Section>
         </View>
       </ScreenContainer>
-    </KeyboardAvoidingView>
   );
 }

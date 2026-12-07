@@ -26,8 +26,6 @@ import {
   Alert,
   Dimensions,
   Image,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -408,12 +406,10 @@ export default function CreateHazardScreen() {
   const locationError = errors.latitude?.message || errors.longitude?.message;
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      className="flex-1"
-    >
+    <>
       <ScreenContainer
         scrollable={true}
+        keyboardAware={true}
         header={
           <Header
             className="mb-2"
@@ -870,6 +866,6 @@ export default function CreateHazardScreen() {
         initialIndex={previewIndex}
         onClose={() => setIsPreviewVisible(false)}
       />
-    </KeyboardAvoidingView>
+    </>
   );
 }

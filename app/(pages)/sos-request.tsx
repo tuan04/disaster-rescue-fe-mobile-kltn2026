@@ -29,8 +29,6 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import {
   Alert,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   Text,
   View,
@@ -267,12 +265,10 @@ export default function SOSRequestScreen() {
       : undefined;
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      className="flex-1"
-    >
+    <>
       <ScreenContainer
         scrollable={true}
+        keyboardAware={true}
         header={
           <Header
             className="mb-2"
@@ -447,6 +443,6 @@ export default function SOSRequestScreen() {
         onClose={() => setIsMapPickerVisible(false)}
         onConfirm={handleConfirmManualLocation}
       />
-    </KeyboardAvoidingView>
+    </>
   );
 }

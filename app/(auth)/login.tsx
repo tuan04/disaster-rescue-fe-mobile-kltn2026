@@ -81,7 +81,7 @@ export default function LoginScreen() {
   };
 
   return (
-    <ScreenContainer scrollable>
+    <ScreenContainer scrollable keyboardAware>
       <View className="flex-1 justify-center py-6">
         <View className="mb-6 items-center">
           <View className="h-32 w-32 overflow-hidden rounded-full">

@@ -2,12 +2,14 @@ import { Spacing } from "@/constants/theme";
 import { BottomTabBarHeightContext } from "@react-navigation/bottom-tabs";
 import React, { useContext } from "react";
 import { ScrollView, StyleSheet, View, ViewStyle } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useTheme } from "@/constants/theme";
 import { EdgeInsets, useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface Props {
   children: React.ReactNode | ((insets: EdgeInsets) => React.ReactNode);
   scrollable?: boolean;
+  keyboardAware?: boolean;
   style?: ViewStyle;
   isEdgeToEdge?: boolean;
   className?: string;
@@ -18,6 +20,7 @@ interface Props {
 export default function ScreenContainer({
   children,
   scrollable = false,
+  keyboardAware = false,
   style,
   isEdgeToEdge = false,
   className,
@@ -71,14 +74,26 @@ export default function ScreenContainer({
     <View style={containerStyle} className="flex-1">
       {header}
       {scrollable ? (
-        <ScrollView
-          contentContainerStyle={scrollableContentStyle}
-          className={className}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {renderChildren()}
-        </ScrollView>
+        keyboardAware ? (
+          <KeyboardAwareScrollView
+            bottomOffset={24}
+            contentContainerStyle={scrollableContentStyle}
+            className={className}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {renderChildren()}
+          </KeyboardAwareScrollView>
+        ) : (
+          <ScrollView
+            contentContainerStyle={scrollableContentStyle}
+            className={className}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            {renderChildren()}
+          </ScrollView>
+        )
       ) : (
         <View style={nonScrollableContentStyle} className={className}>
           {renderChildren()}

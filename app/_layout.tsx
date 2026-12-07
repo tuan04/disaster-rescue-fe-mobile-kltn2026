@@ -16,11 +16,13 @@ import { store } from "@/store";
 import { login, logout, setProfile } from "@/store/authSlice";
 import { BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StatusBar } from "expo-status-bar";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { useEffect } from "react";
 
-import { StatusBar, View, Appearance } from "react-native";
+import { View, Appearance } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import Toast from "react-native-toast-message";
 import { Provider, useDispatch, useSelector } from "react-redux";
@@ -33,15 +35,17 @@ const queryClient = new QueryClient();
 export default function RootLayout() {
   return (
     <GestureHandlerRootView className="flex-1">
-      <QueryClientProvider client={queryClient}>
-        <Provider store={store}>
-          <ActiveMissionProvider>
-            <RescueChatBubbleProvider>
-              <RootNavigator />
-            </RescueChatBubbleProvider>
-          </ActiveMissionProvider>
-        </Provider>
-      </QueryClientProvider>
+      <KeyboardProvider>
+        <QueryClientProvider client={queryClient}>
+          <Provider store={store}>
+            <ActiveMissionProvider>
+              <RescueChatBubbleProvider>
+                <RootNavigator />
+              </RescueChatBubbleProvider>
+            </ActiveMissionProvider>
+          </Provider>
+        </QueryClientProvider>
+      </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }
@@ -155,7 +159,7 @@ function RootNavigator() {
     <SafeAreaProvider>
       <BottomSheetModalProvider>
         <StatusBar
-          barStyle={isDark ? "light-content" : "dark-content"}
+          style={isDark ? "light" : "dark"}
         />
 
         <View

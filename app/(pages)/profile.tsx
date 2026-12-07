@@ -299,6 +299,7 @@ export default function ProfileScreen() {
   return (
     <ScreenContainer
       scrollable={true}
+      keyboardAware={true}
       noPaddingHorizontal
       style={{ paddingTop: 0 }}
       header={
