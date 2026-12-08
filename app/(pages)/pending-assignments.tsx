@@ -136,7 +136,7 @@ export default function PendingAssignmentsScreen() {
         }
         return 0;
       });
-  }, [assignments, coords, levelFilter]);
+  }, [isRealLocation,assignments, coords, levelFilter]);
 
   const handleOpenDetail = useCallback((item: MapPointDetailRes) => {
     setSelectedItem(item);

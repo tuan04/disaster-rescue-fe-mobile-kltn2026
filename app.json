@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "disaster-rescue-fe-mobile-kltn2026",
+    "name": "Vùng an toàn",
     "slug": "disaster-rescue-fe-mobile-kltn2026",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -18,7 +18,13 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.htuan04.disasterrescuefemobilekltn2026"
+      "package": "com.htuan04.disasterrescuefemobilekltn2026",
+      "permissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "output": "static",
@@ -61,6 +67,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "613e84b7-3deb-490e-b050-ae578f915370"
+      }
     }
   }
 }
