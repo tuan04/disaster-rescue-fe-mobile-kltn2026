@@ -29,6 +29,16 @@ export interface CreateTeamByLeaderRequest {
   vehicles?: string[];
 }
 
+export interface UpdateTeamProfileRequest {
+  teamName?: string;
+  vehicles?: string[];
+  image?: {
+    uri: string;
+    name?: string;
+    type?: string;
+  } | null;
+}
+
 export interface TeamResponse {
   id: string;
   campaignId: string;
@@ -37,6 +47,7 @@ export interface TeamResponse {
   createdAt: string;
   vehicles: string[];
   teamName: string;
+  imageUrl?: string | null;
   leaderId: string;
   leaderName?: string;
   leaderPhone?: string;
@@ -50,6 +61,7 @@ export interface TeamResponse {
 export interface TeamSummaryResponse {
   id: string;
   teamName: string;
+  imageUrl?: string | null;
   leaderName?: string;
   leaderPhone?: string;
   vehicles: string[];
@@ -73,6 +85,16 @@ export interface MemberResponse {
 export interface UpdateTeamRequest {
   teamName?: string;
   vehicles?: string[];
+}
+
+export interface UpdateTeamProfileRequest {
+  teamName?: string;
+  vehicles?: string[];
+  image?: {
+    uri: string;
+    name?: string;
+    type?: string;
+  } | null;
 }
 
 export interface TransferLeaderRequest {

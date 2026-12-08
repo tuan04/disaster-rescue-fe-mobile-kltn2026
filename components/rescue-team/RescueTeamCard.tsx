@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import {
  Alert,
+ Image,
  Linking,
  Pressable,
  type StyleProp,
@@ -80,10 +81,31 @@ export default function RescueTeamCard({
  style={[{ borderColor: theme.colors.border }, style]}
  className={`rounded-md bg-surface p-4 border active:opacity-95 ${className}`}
  >
- {/* 1. Tên đội cứu hộ */}
- <View className="mb-2">
+ {/* 1. Tên đội cứu hộ & Ảnh đội */}
+ <View className="mb-2 flex-row items-center gap-3">
+ <View
+ style={{
+ backgroundColor: `${theme.colors.primary}12`,
+ borderColor: `${theme.colors.primary}25`,
+ }}
+ className="w-10 h-10 rounded-full border items-center justify-center overflow-hidden"
+ >
+ {item.imageUrl ? (
+ <Image
+ source={{ uri: item.imageUrl }}
+ className="w-full h-full"
+ resizeMode="cover"
+ />
+ ) : (
+ <Ionicons
+ name="people-outline"
+ size={18}
+ color={theme.colors.primary}
+ />
+ )}
+ </View>
  <Text
- className="text-base font-bold text-text leading-tight"
+ className="flex-1 text-base font-bold text-text leading-tight"
  numberOfLines={1}
  >
  {item.teamName}

@@ -10,6 +10,7 @@ import type {
   TeamResponse,
   TeamSummaryResponse,
   TransferLeaderRequest,
+  UpdateTeamProfileRequest,
   UpdateTeamRequest,
   UpdateTeamStatusRequest,
 } from "@/types/rescueTeam";
@@ -87,6 +88,38 @@ export const updateTeam = async (
   payload: UpdateTeamRequest,
 ): Promise<ApiResponse<TeamResponse>> => {
   return await patch<TeamResponse>(`/campaign-teams/${teamId}`, payload);
+};
+
+/**
+ * Cập nhật thông tin đội cứu hộ kèm ảnh đại diện (tên đội, phương tiện, ảnh)
+ **/
+export const updateTeamProfile = async (
+  teamId: string,
+  payload: UpdateTeamProfileRequest,
+): Promise<ApiResponse<TeamResponse>> => {
+  const formData = new FormData();
+
+  if (payload.teamName !== undefined) {
+    formData.append("teamName", payload.teamName.trim());
+  }
+  if (payload.vehicles !== undefined) {
+    payload.vehicles.forEach((vehicle) => {
+      formData.append("vehicles", vehicle);
+    });
+  }
+  if (payload.image?.uri) {
+    formData.append("image", {
+      uri: payload.image.uri,
+      name: payload.image.name || `team_${Date.now()}.jpg`,
+      type: payload.image.type || "image/jpeg",
+    } as any);
+  }
+
+  return await patch<TeamResponse>(`/campaign-teams/${teamId}/profile`, formData, {
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
 };
 
 /** Cập nhật READY/OFFLINE qua endpoint riêng, giữ nguyên lớp HTTP dùng chung. */

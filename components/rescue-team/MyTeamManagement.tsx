@@ -23,11 +23,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router, useFocusEffect } from "expo-router";
 import React, { useCallback, useRef, useState } from "react";
 import { AddMemberBottomSheet } from "./AddMemberBottomSheet";
+import EditTeamBottomSheet from "./EditTeamBottomSheet";
 import MemberActionBottomSheet from "./MemberActionBottomSheet";
 import TeamMemberCard from "./TeamMemberCard";
 import {
   ActivityIndicator,
   AppState,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -62,6 +64,7 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
     const [updatingStatus, setUpdatingStatus] = useState<"OFFLINE" | "READY" | null>(null);
     const [selectedMember, setSelectedMember] = useState<MemberResponse | null>(null);
     const addMemberBottomSheetRef = useRef<BottomSheetModal>(null);
+    const editTeamBottomSheetRef = useRef<BottomSheetModal>(null);
     const memberActionBottomSheetRef = useRef<BottomSheetModal>(null);
 
     const queryClient = useQueryClient();
@@ -69,6 +72,11 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
     const handleOpenAddMember = useCallback(() => {
       addMemberBottomSheetRef.current?.present();
     }, []);
+
+    const handleOpenEditTeam = useCallback(() => {
+      if (!isLeader) return;
+      editTeamBottomSheetRef.current?.present();
+    }, [isLeader]);
 
     const handlePressMember = useCallback((member: MemberResponse) => {
       setSelectedMember(member);
@@ -235,29 +243,57 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
           {/* 1. Header Card: Avatar đội & Tên đội / Chiến dịch */}
           <Section>
             <View className="flex-row items-center">
-              {/* Bên trái: Avatar đội (hình tròn, to, camera icon, không có dấu +) */}
+              {/* Bên trái: Avatar đội */}
               <Pressable
+                onPress={isLeader ? handleOpenEditTeam : undefined}
+                disabled={!isLeader}
                 style={{
                   backgroundColor: `${theme.colors.primary}12`,
                   borderColor: `${theme.colors.primary}30`,
                 }}
-                className="w-24 h-24 rounded-full border items-center justify-center mr-4 active:opacity-80"
+                className="w-24 h-24 rounded-full border items-center justify-center overflow-hidden mr-4 active:opacity-80"
               >
-                <Ionicons
-                  name="camera"
-                  size={36}
-                  color={theme.colors.primary}
-                />
+                {team.imageUrl ? (
+                  <Image
+                    source={{ uri: team.imageUrl }}
+                    className="w-full h-full"
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Ionicons
+                    name="camera"
+                    size={36}
+                    color={theme.colors.primary}
+                  />
+                )}
               </Pressable>
 
               {/* Bên phải: Tên đội & Tên chiến dịch */}
               <View className="flex-1 justify-center">
-                <Text
-                  className="text-lg font-bold text-text leading-tight"
-                  numberOfLines={2}
-                >
-                  {team.teamName}
-                </Text>
+                <View className="flex-row items-center gap-1.5">
+                  <Text
+                    className="flex-1 text-lg font-bold text-text leading-tight"
+                    numberOfLines={2}
+                  >
+                    {team.teamName}
+                  </Text>
+                  {isLeader && (
+                    <Pressable
+                      onPress={handleOpenEditTeam}
+                      hitSlop={8}
+                      style={{
+                        backgroundColor: `${theme.colors.primary}12`,
+                      }}
+                      className="p-1.5 rounded-full active:opacity-80"
+                    >
+                      <Ionicons
+                        name="create-outline"
+                        size={16}
+                        color={theme.colors.primary}
+                      />
+                    </Pressable>
+                  )}
+                </View>
                 <View className="flex-row items-center mt-1.5">
                   <Ionicons
                     name="flag-outline"
@@ -555,6 +591,15 @@ export const MyTeamManagement = React.memo<MyTeamManagementProps>(
           teamId={team.id}
           existingMembers={members}
         />
+
+        {/* Bottom Sheet chỉnh sửa thông tin đội (chỉ Đội trưởng) */}
+        {isLeader && (
+          <EditTeamBottomSheet
+            ref={editTeamBottomSheetRef}
+            team={team}
+            onSuccess={onRefresh}
+          />
+        )}
 
         {/* Bottom Sheet thông tin và hành động thành viên */}
         <MemberActionBottomSheet

@@ -16,6 +16,7 @@ import {
   requestToJoinTeam,
   transferLeader,
   updateTeam,
+  updateTeamProfile,
   updateTeamStatus,
 } from "@/services/resources-management.service";
 import type {
@@ -29,6 +30,7 @@ import type {
   TeamResponse,
   TeamSummaryResponse,
   TransferLeaderRequest,
+  UpdateTeamProfileRequest,
   UpdateTeamRequest,
   UpdateTeamStatusRequest,
 } from "@/types/rescueTeam";
@@ -202,6 +204,26 @@ export function useUpdateTeamMutation() {
     onSuccess: (data) => {
       queryClient.setQueryData(teamQueryKeys.myActiveTeam, data);
       queryClient.invalidateQueries({ queryKey: teamQueryKeys.myActiveTeam });
+    },
+  });
+}
+
+export function useUpdateTeamProfileMutation() {
+  const queryClient = useQueryClient();
+
+  return useMutation<
+    TeamResponse,
+    ApiError,
+    { teamId: string; payload: UpdateTeamProfileRequest }
+  >({
+    mutationFn: async ({ teamId, payload }) => {
+      const res = await updateTeamProfile(teamId, payload);
+      return res.data;
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(teamQueryKeys.myActiveTeam, data);
+      queryClient.invalidateQueries({ queryKey: teamQueryKeys.myActiveTeam });
+      queryClient.invalidateQueries({ queryKey: ["rescueTeam", "activeList"] });
     },
   });
 }
