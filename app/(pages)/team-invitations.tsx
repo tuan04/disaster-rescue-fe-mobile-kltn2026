@@ -529,7 +529,7 @@ export default function TeamInvitationsScreen() {
           <Text className="text-lg font-bold text-text text-center">
             {isCitizen ? "Không có quyền truy cập" : "Yêu cầu đăng nhập"}
           </Text>
-          <Text className="mt-2 text-center text-xs text-textMuted leading-5 px-4">
+          <Text className="mt-2 text-center text-xs text-text-muted leading-5 px-4">
             {isCitizen
               ? "Tính năng lời mời và quản lý đội chỉ dành cho tài khoản Cứu hộ viên hoặc Đội trưởng. Bạn có thể nâng cấp tài khoản trong mục Cài đặt."
               : "Bạn cần đăng nhập với vai trò cứu hộ viên để xem và quản lý các lời mời tham gia đội cứu hộ."}

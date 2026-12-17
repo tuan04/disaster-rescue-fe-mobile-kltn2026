@@ -268,7 +268,7 @@ export default function TeamInventoryScreen() {
           <Text className="text-lg font-bold text-text text-center">
             {isCitizen ? "Không có quyền truy cập" : "Yêu cầu đăng nhập"}
           </Text>
-          <Text className="mt-2 text-center text-xs text-textMuted leading-5 px-4">
+          <Text className="mt-2 text-center text-xs text-text-muted leading-5 px-4">
             {isCitizen
               ? "Kho vật tư nội bộ chỉ dành cho thành viên của đội cứu hộ. Người dân có thể xem danh sách kho cứu trợ chung từ màn hình Bản đồ."
               : "Tính năng quản lý tồn kho và trang thiết bị nội bộ chỉ dành cho thành viên của đội cứu hộ. Khách chỉ có thể xem danh sách kho cứu trợ chung."}

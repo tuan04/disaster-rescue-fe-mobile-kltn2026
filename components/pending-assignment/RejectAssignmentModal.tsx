@@ -79,7 +79,7 @@ export default function RejectAssignmentModal({
  <Text className="text-base font-bold text-red-600 dark:text-red-400">
  Từ chối nhận nhiệm vụ
  </Text>
- <Text className="text-[11px] text-textMuted mt-0.5">
+ <Text className="text-[11px] text-text-muted mt-0.5">
  Yêu cầu sẽ được chuyển về hàng đợi để điều phối cho đội khác
  </Text>
  </View>
@@ -114,7 +114,7 @@ export default function RejectAssignmentModal({
  color={theme.colors.textMuted}
  style={{ marginRight: 4 }}
  />
- <Text className="text-xs text-textMuted font-medium">
+ <Text className="text-xs text-text-muted font-medium">
  SĐT người báo: {phone}
  </Text>
  </View>
@@ -123,7 +123,7 @@ export default function RejectAssignmentModal({
  )}
 
  {/* Quick reasons chips */}
- <Text className="text-xs font-semibold text-textMuted mb-2">
+ <Text className="text-xs font-semibold text-text-muted mb-2">
  Chọn nhanh lý do từ chối:
  </Text>
  <View className="flex-row flex-wrap gap-1.5 mb-3">

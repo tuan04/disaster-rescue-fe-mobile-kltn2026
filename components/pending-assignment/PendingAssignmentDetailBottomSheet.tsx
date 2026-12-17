@@ -1,249 +1,191 @@
 import Badge from "@/components/common/Badge";
+import Button from "@/components/common/Button";
+import { SheetDetailRow } from "@/components/map/SheetDetailRow";
 import {
- emergencyLevelLabel,
- emergencyLevelVariant,
+    emergencyLevelLabel,
+    emergencyLevelVariant,
+    rescueStatusLabel,
 } from "@/constants/mapPointLables";
 import { useAppTheme } from "@/constants/theme";
 import { formatDateTime } from "@/helpers/date";
 import type { MapPointDetailRes } from "@/types/map";
 import { Ionicons } from "@expo/vector-icons";
 import {
- BottomSheetBackdrop,
- BottomSheetBackdropProps,
- BottomSheetModal,
- BottomSheetScrollView,
+    BottomSheetBackdrop,
+    BottomSheetBackdropProps,
+    BottomSheetModal,
+    BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
 import React, { useCallback } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export interface PendingAssignmentDetailBottomSheetProps {
- item: MapPointDetailRes | null;
- snapPoints?: string[];
- onCall?: (phone?: string) => void;
- onViewOnMap?: (item: MapPointDetailRes) => void;
- onReject?: (item: MapPointDetailRes) => void;
- onRescue?: (item: MapPointDetailRes) => void;
- isRescuing?: boolean;
- onDismiss?: () => void;
+    item: MapPointDetailRes | null;
+    snapPoints?: string[];
+    onCall?: (phone?: string) => void;
+    onViewOnMap?: (item: MapPointDetailRes) => void;
+    onReject?: (item: MapPointDetailRes) => void;
+    onRescue?: (item: MapPointDetailRes) => void;
+    isRescuing?: boolean;
+    onDismiss?: () => void;
 }
 
 export const PendingAssignmentDetailBottomSheet = React.forwardRef<
- BottomSheetModal,
- PendingAssignmentDetailBottomSheetProps
+    BottomSheetModal,
+    PendingAssignmentDetailBottomSheetProps
 >(
- (
- {
- item,
- snapPoints: customSnapPoints,
- onCall,
- onViewOnMap,
- onReject,
- onRescue,
- isRescuing = false,
- onDismiss,
- },
- ref,
- ) => {
- const theme = useAppTheme();
- const { height: windowHeight } = useWindowDimensions();
- const maxDynamicContentSize = Math.round(windowHeight * 0.9);
+    (
+        {
+            item,
+            snapPoints: customSnapPoints,
+            onCall,
+            onViewOnMap,
+            onDismiss,
+        },
+        ref,
+    ) => {
+        const theme = useAppTheme();
+        const insets = useSafeAreaInsets();
+        const { height: windowHeight } = useWindowDimensions();
+        const maxDynamicContentSize = Math.round(windowHeight * 0.9);
 
- const renderBackdrop = useCallback(
- (props: BottomSheetBackdropProps) => (
- <BottomSheetBackdrop
- {...props}
- disappearsOnIndex={-1}
- appearsOnIndex={0}
- opacity={0.5}
- />
- ),
- [],
- );
+        const renderBackdrop = useCallback(
+            (props: BottomSheetBackdropProps) => (
+                <BottomSheetBackdrop
+                    {...props}
+                    disappearsOnIndex={-1}
+                    appearsOnIndex={0}
+                    opacity={0.5}
+                />
+            ),
+            [],
+        );
 
- const handleClose = useCallback(() => {
- if (ref && "current" in ref && ref.current) {
- ref.current.dismiss();
- } else {
- onDismiss?.();
- }
- }, [ref, onDismiss]);
+        const handleClose = useCallback(() => {
+            if (ref && "current" in ref && ref.current) {
+                ref.current.dismiss();
+            } else {
+                onDismiss?.();
+            }
+        }, [ref, onDismiss]);
 
- if (!item) return null;
+        if (!item) return null;
 
- const isSos = item.pointType === "SOS";
- const phone = isSos ? item.detail.reporterPhone : undefined;
- const emergencyLevel = isSos ? item.detail.emergencyLevel : "MEDIUM";
- const source = isSos ? item.detail.source : "APP";
- const content = isSos ? item.detail.content : "";
+        const isSos = item.pointType === "SOS";
+        const phone = isSos ? item.detail.reporterPhone : undefined;
+        const emergencyLevel = isSos ? item.detail.emergencyLevel : "MEDIUM";
+        const source = isSos ? item.detail.source : "APP";
+        const content = isSos ? item.detail.content : "";
 
- return (
- <BottomSheetModal
- ref={ref}
- snapPoints={customSnapPoints}
- enableDynamicSizing={!customSnapPoints}
- maxDynamicContentSize={maxDynamicContentSize}
- backdropComponent={renderBackdrop}
- handleIndicatorStyle={{
- backgroundColor: theme.colors.outline,
- width: 40,
- }}
- backgroundStyle={{ backgroundColor: theme.colors.surface }}
- onDismiss={onDismiss}
- >
- <BottomSheetScrollView
- contentContainerStyle={{ padding: 20, paddingBottom: 40 }}
- >
- {/* Modal Header */}
- <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
- <View className="flex-row items-center">
- <View className="h-8 w-8 rounded-full bg-red-500/15 items-center justify-center mr-2.5">
- <Ionicons
- name="alert-circle"
- size={18}
- color={theme.colors.danger}
- />
- </View>
- <Text className="text-base font-bold text-text">
- Chi tiết nhiệm vụ được gán
- </Text>
- </View>
- <Pressable
- onPress={handleClose}
- className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 items-center justify-center active:opacity-70"
- >
- <Ionicons
- name="close"
- size={18}
- color={theme.colors.onSurface}
- />
- </Pressable>
- </View>
+        return (
+            <BottomSheetModal
+                ref={ref}
+                snapPoints={customSnapPoints}
+                enableDynamicSizing={!customSnapPoints}
+                maxDynamicContentSize={maxDynamicContentSize}
+                backdropComponent={renderBackdrop}
+                handleIndicatorStyle={{
+                    backgroundColor: theme.colors.outline || "#9CA3AF",
+                }}
+                backgroundStyle={{ backgroundColor: theme.colors.surface }}
+                onDismiss={onDismiss}
+            >
+                <BottomSheetScrollView
+                    contentContainerStyle={{
+                        padding: 16,
+                        paddingBottom: insets.bottom + 24,
+                    }}
+                >
+                    {/* Header */}
+                    <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-gray-100 dark:border-gray-800">
+                        <Text className="text-xl font-bold text-text">
+                            Chi tiết nhiệm vụ được gán
+                        </Text>
+                        <Pressable
+                            onPress={handleClose}
+                            className="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-700 items-center justify-center active:opacity-70"
+                        >
+                            <Ionicons
+                                name="close"
+                                size={18}
+                                color={theme.colors.onSurface}
+                            />
+                        </Pressable>
+                    </View>
 
- {/* Chi tiết nội dung */}
- <View className="space-y-3">
- {/* Mức độ khẩn cấp */}
- <View className="flex-row items-center justify-between py-2 border-b border-gray-100 dark:border-gray-800/60">
- <Text className="text-xs font-semibold text-textMuted">
- Mức độ khẩn cấp:
- </Text>
- <Badge
- variant={emergencyLevelVariant[emergencyLevel] || "warning"}
- label={emergencyLevelLabel[emergencyLevel] || emergencyLevel}
- size="sm"
- />
- </View>
+                    {/* Chi tiết nội dung giống MapPointDetailBottomSheet */}
+                    <View className="mt-1">
+                        <SheetDetailRow
+                            label="Địa chỉ"
+                            value={
+                                item.address ||
+                                `${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}`
+                            }
+                        />
+                        <SheetDetailRow
+                            label="Mức độ khẩn cấp"
+                            value={
+                                <Badge
+                                    variant={emergencyLevelVariant[emergencyLevel] || "warning"}
+                                    label={emergencyLevelLabel[emergencyLevel] || emergencyLevel}
+                                    size="sm"
+                                />
+                            }
+                        />
+                        {isSos && (
+                            <SheetDetailRow
+                                label="Trạng thái"
+                                value={
+                                    rescueStatusLabel[item.detail.status] || item.detail.status
+                                }
+                            />
+                        )}
+                        <SheetDetailRow label="SĐT người báo" value={phone} />
+                        <SheetDetailRow label="Nguồn" value={source} />
+                        <SheetDetailRow
+                            label="Thời gian ghi nhận"
+                            value={formatDateTime(item.createdAt)}
+                        />
+                        <SheetDetailRow
+                            label="Nội dung cầu cứu"
+                            value={content || "(Không có nội dung mô tả chi tiết)"}
+                        />
+                    </View>
 
- {/* Địa chỉ */}
- <View className="py-2 border-b border-gray-100 dark:border-gray-800/60">
- <Text className="text-xs font-semibold text-textMuted mb-1">
- Địa chỉ cứu nạn:
- </Text>
- <View className="flex-row items-start">
- <Ionicons
- name="location-outline"
- size={16}
- color={theme.colors.danger}
- style={{ marginTop: 2, marginRight: 4 }}
- />
- <Text className="flex-1 text-xs font-medium text-text leading-5">
- {item.address ||
- `${item.latitude.toFixed(5)}, ${item.longitude.toFixed(5)}`}
- </Text>
- </View>
- </View>
-
- {/* Tọa độ */}
- <View className="flex-row items-center justify-between py-2 border-b border-gray-100 dark:border-gray-800/60">
- <Text className="text-xs font-semibold text-textMuted">
- Tọa độ GPS:
- </Text>
- <Text className="text-xs font-mono text-text">
- {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
- </Text>
- </View>
-
- {/* SĐT người báo */}
- {phone && (
- <View className="flex-row items-center justify-between py-2 border-b border-gray-100 dark:border-gray-800/60">
- <Text className="text-xs font-semibold text-textMuted">
- SĐT người báo:
- </Text>
- <Text className="text-xs font-bold text-text">
- {phone}
- </Text>
- </View>
- )}
-
- {/* Nguồn tiếp nhận */}
- <View className="flex-row items-center justify-between py-2 border-b border-gray-100 dark:border-gray-800/60">
- <Text className="text-xs font-semibold text-textMuted">
- Kênh tiếp nhận:
- </Text>
- <View className="rounded-md bg-slate-200 dark:bg-slate-700 px-2 py-0.5">
- <Text className="text-xs font-semibold text-text">
- {source}
- </Text>
- </View>
- </View>
-
- {/* Thời gian tạo */}
- <View className="flex-row items-center justify-between py-2 border-b border-gray-100 dark:border-gray-800/60">
- <Text className="text-xs font-semibold text-textMuted">
- Thời gian ghi nhận:
- </Text>
- <Text className="text-xs text-text">
- {formatDateTime(item.createdAt)}
- </Text>
- </View>
-
- {/* Nội dung cầu cứu */}
- <View className="py-2">
- <Text className="text-xs font-semibold text-textMuted mb-1.5">
- Nội dung cầu cứu chi tiết:
- </Text>
- <View className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3 border border-slate-100 dark:border-slate-800">
- <Text className="text-xs text-text leading-5 font-normal">
- {content || "(Không có nội dung mô tả chi tiết)"}
- </Text>
- </View>
- </View>
- </View>
-
- {/* Quick Actions */}
- <View className="mt-5 flex-row gap-3">
- {phone && (
- <Pressable
- onPress={() => onCall?.(phone)}
- className="flex-1 flex-row items-center justify-center rounded-xl bg-emerald-600 py-2.5 px-3 active:opacity-85 "
- >
- <Ionicons name="call" size={15} color="#ffffff" />
- <Text className="ml-1.5 text-xs font-bold text-white">
- Gọi người báo
- </Text>
- </Pressable>
- )}
-
- <Pressable
- onPress={() => {
- handleClose();
- onViewOnMap?.(item);
- }}
- className="flex-1 flex-row items-center justify-center rounded-xl bg-slate-200 dark:bg-slate-700 py-2.5 px-3 active:opacity-85 "
- >
- <Ionicons name="map-outline" size={15} color={theme.colors.onSurface} />
- <Text className="ml-1.5 text-xs font-bold text-text">
- Xem bản đồ
- </Text>
- </Pressable>
- </View>
-
- </BottomSheetScrollView>
- </BottomSheetModal>
- );
- },
+                    {/* Actions */}
+                    <View className="mt-6 flex-row gap-3">
+                        <Button
+                            title="Xem bản đồ"
+                            onPress={() => {
+                                handleClose();
+                                onViewOnMap?.(item);
+                            }}
+                            variant="neutral"
+                            icon={({ size, color }) => (
+                                <Ionicons name="map-outline" size={size} color={color} />
+                            )}
+                            className="flex-1"
+                        />
+                        {phone && (
+                            <Button
+                                title="Gọi điện"
+                                onPress={() => onCall?.(phone)}
+                                variant="success"
+                                icon={({ size, color }) => (
+                                    <Ionicons name="call-outline" size={size} color={color} />
+                                )}
+                                className="flex-1"
+                            />
+                        )}
+                    </View>
+                </BottomSheetScrollView>
+            </BottomSheetModal>
+        );
+    },
 );
 
 PendingAssignmentDetailBottomSheet.displayName =
- "PendingAssignmentDetailBottomSheet";
+    "PendingAssignmentDetailBottomSheet";
 
 export default PendingAssignmentDetailBottomSheet;

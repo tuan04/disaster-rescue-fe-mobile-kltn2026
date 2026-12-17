@@ -4,6 +4,8 @@ import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
 import NotificationItem from "@/components/notification/NotificationItem";
 import { useAppTheme } from "@/constants/theme";
+import { navigateFromNotification } from "@/helpers/notificationNavigation";
+import { useActiveMission } from "@/hooks/useActiveMission";
 import {
     deleteAllNotifications,
     deleteNotification,
@@ -19,7 +21,6 @@ import {
 import type { NotificationItem as NotificationItemType } from "@/types/notification";
 import { Ionicons } from "@expo/vector-icons";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
 import React, { useMemo, useState } from "react";
 import {
     ActivityIndicator,
@@ -40,6 +41,7 @@ export default function NotificationsScreen() {
     const dispatch = useDispatch<AppDispatch>();
 
     const { isAuthenticated } = useSelector((state: RootState) => state.auth);
+    const { activeMission } = useActiveMission();
     const [deleteModal, setDeleteModal] = useState<
         { mode: "single"; id: string } | { mode: "all" } | null
     >(null);
@@ -158,44 +160,9 @@ export default function NotificationsScreen() {
             markReadMutation.mutate(item.id);
         }
 
-        const typeUpper = (item.type || "").toUpperCase();
-        const refId = item.referenceId;
-
-        if (typeUpper.includes("SOS") || typeUpper.includes("RESCUE")) {
-            router.push({
-                pathname: "/(pages)/sos-point",
-                params: refId ? { pointId: refId } : undefined,
-            });
-        } else if (typeUpper === "TEAM_INVITED" || typeUpper === "TEAM_JOIN_REQUESTED") {
-            router.push("/(pages)/team-invitations");
-        } else if (typeUpper === "TEAM_INVENTORY_ALLOCATED") {
-            router.push({
-                pathname: "/(pages)/team-inventory",
-                params: refId ? { teamId: refId } : undefined,
-            });
-        } else if (typeUpper.startsWith("TEAM_")) {
-            router.push("/(pages)/rescue-team");
-        } else if (typeUpper.includes("HAZARD")) {
-            router.push({
-                pathname: "/(pages)/hazard-point",
-                params: refId ? { pointId: refId } : undefined,
-            });
-        } else if (typeUpper.includes("SAFE")) {
-            router.push({
-                pathname: "/(pages)/safe-point",
-                params: refId ? { pointId: refId } : undefined,
-            });
-        } else if (typeUpper.includes("WARE")) {
-            router.push({
-                pathname: "/(pages)/warehouse-point",
-                params: refId ? { pointId: refId } : undefined,
-            });
-        } else {
-            router.push({
-                pathname: "/(pages)/sos-point",
-                params: refId ? { pointId: refId } : undefined,
-            });
-        }
+        navigateFromNotification(item, {
+            activeMissionRequestId: activeMission?.request_id ?? null,
+        });
     };
 
     // Xác nhận xóa 1 thông báo

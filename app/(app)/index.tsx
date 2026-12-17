@@ -1,3 +1,4 @@
+import AppImage from "@/components/common/AppImage";
 import Button from "@/components/common/Button";
 import Header from "@/components/common/Header";
 import ScreenContainer from "@/components/common/ScreenContainer";
@@ -7,6 +8,7 @@ import UtilityCarousel from "@/components/home/UtilityCarousel";
 import WeatherWidget from "@/components/home/WeatherWidget";
 import { useAppTheme } from "@/constants/theme";
 import { useLatestNewsQuery, useMySOSRequestsQuery } from "@/hooks/queries";
+import { useMyProfileQuery } from "@/hooks/queries/useUserQueries";
 import { UTILITIES } from "@/mock/homeData";
 import type { RootState } from "@/store";
 import { Ionicons } from "@expo/vector-icons";
@@ -17,7 +19,26 @@ import { useSelector } from "react-redux";
 
 export default function AppIndex() {
     const theme = useAppTheme();
-    const { user, isAuthenticated } = useSelector((state: RootState) => state.auth);
+    const { user, profile: reduxProfile, isAuthenticated } = useSelector((state: RootState) => state.auth);
+    const { data: queriedProfile } = useMyProfileQuery(isAuthenticated);
+
+    const avatarUrl = isAuthenticated
+        ? queriedProfile?.avatarUrl || reduxProfile?.avatarUrl || null
+        : null;
+    const displayName =
+        queriedProfile?.fullName ||
+        reduxProfile?.fullName ||
+        user?.fullName ||
+        user?.phone ||
+        "Người dùng";
+
+    const handleOpenProfile = () => {
+        if (isAuthenticated) {
+            router.push("/(pages)/profile");
+        } else {
+            router.push("/(auth)/login");
+        }
+    };
 
     const { data: mySOSRequests = [], refetch: refetchMySOS } = useMySOSRequestsQuery();
 
@@ -65,18 +86,38 @@ export default function AppIndex() {
                 <Header
                     showBackButton={false}
                     left={
-                        <View className="mr-3 h-11 w-11 items-center justify-center rounded-full bg-white/20 border border-white/30">
-                            <Ionicons name="person" size={22} color="#ffffff" />
-                        </View>
+                        <Pressable
+                            onPress={handleOpenProfile}
+                            hitSlop={6}
+                            className="mr-3 active:opacity-80"
+                            accessibilityLabel={isAuthenticated ? "Mở hồ sơ cá nhân" : "Đăng nhập"}
+                        >
+                            {avatarUrl ? (
+                                <AppImage
+                                    variant="avatar"
+                                    source={avatarUrl}
+                                    width={44}
+                                    height={44}
+                                    style={{
+                                        borderWidth: 1.5,
+                                        borderColor: "rgba(255, 255, 255, 0.55)",
+                                    }}
+                                />
+                            ) : (
+                                <View className="h-11 w-11 items-center justify-center rounded-full bg-white/20 border border-white/30">
+                                    <Ionicons name="person" size={22} color="#ffffff" />
+                                </View>
+                            )}
+                        </Pressable>
                     }
                     middle={
                         isAuthenticated && user ? (
-                            <View>
+                            <Pressable onPress={handleOpenProfile} className="active:opacity-80">
                                 <Text className="text-xs text-white/80 font-medium">Xin chào,</Text>
                                 <Text className="text-base font-bold text-white" numberOfLines={1}>
-                                    {user.fullName || user.phone || "Người dùng"}
+                                    {displayName}
                                 </Text>
-                            </View>
+                            </Pressable>
                         ) : (
                             <Pressable onPress={() => router.push("/(auth)/login")}>
                                 <Text className="text-xs text-white/80 font-medium">Tài khoản</Text>

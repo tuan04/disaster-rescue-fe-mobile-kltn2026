@@ -10,13 +10,12 @@ import UpgradeRescuerModal from "@/components/settings/UpgradeRescuerModal";
 import { ColorTokens, Spacing, useTheme } from "@/constants/theme";
 import { clearActiveMission } from "@/database";
 import { clearTokens, getAccessToken, getRefreshToken } from "@/helpers/secureStore";
-import { assignmentQueryKeys, teamQueryKeys } from "@/hooks/queries";
-import { sosQueryKeys } from "@/hooks/queries/useSOSQueries";
 import { useMyProfileQuery } from "@/hooks/queries/useUserQueries";
 import { logoutAccount } from "@/services/auth.service";
 import { handleAuthLogoutSOSCleanup } from "@/services/sos-sync.service";
 import type { RootState } from "@/store";
 import { logout } from "@/store/authSlice";
+import { clearNotifications } from "@/store/notificationSlice";
 import { setTheme } from "@/store/themeSlice";
 import { Ionicons } from "@expo/vector-icons";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
@@ -68,35 +67,23 @@ export default function Setting() {
   };
 
   const handleLogout = async () => {
+    setIsLoggingOut(true);
     try {
       const refreshToken = (await getRefreshToken()) || "";
       const accessToken = (await getAccessToken()) || "";
 
-      if (!refreshToken || !accessToken) {
-        setDialogConfig({
-          title: "Lỗi",
-          description: "Không có thông tin đăng nhập.",
-        });
-        return;
+      if (refreshToken && accessToken) {
+        await logoutAccount(accessToken, refreshToken).catch(() => {});
       }
-
-      setIsLoggingOut(true);
-      const response = await logoutAccount(accessToken, refreshToken);
-
-      if (response.success) {
-        await clearTokens();
-        await handleAuthLogoutSOSCleanup();
-        await clearActiveMission().catch(() => {});
-        queryClient.setQueryData(assignmentQueryKeys.localActive, null);
-        queryClient.removeQueries({ queryKey: teamQueryKeys.myActiveTeam });
-        queryClient.invalidateQueries({ queryKey: sosQueryKeys.all });
-        queryClient.invalidateQueries({ queryKey: sosQueryKeys.activeSynced });
-        dispatch(logout());
-        router.replace("/");
-      }
-    } catch {
     } finally {
+      await clearTokens().catch(() => {});
+      await handleAuthLogoutSOSCleanup().catch(() => {});
+      await clearActiveMission().catch(() => {});
+      queryClient.clear();
+      dispatch(clearNotifications());
+      dispatch(logout());
       setIsLoggingOut(false);
+      router.replace("/");
     }
   };
 

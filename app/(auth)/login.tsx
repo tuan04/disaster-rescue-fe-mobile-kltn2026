@@ -4,10 +4,12 @@ import ScreenContainer from "@/components/common/ScreenContainer";
 import TextLink from "@/components/common/TextLink";
 import { saveTokens } from "@/helpers/secureStore";
 import { sosQueryKeys } from "@/hooks/queries/useSOSQueries";
+import { userQueryKeys } from "@/hooks/queries/useUserQueries";
 import { loginAccount } from "@/services/auth.service";
 import { handleAuthLoginSOSSync } from "@/services/sos-sync.service";
 import type { AppDispatch } from "@/store";
 import { login, setProfile } from "@/store/authSlice";
+import { clearNotifications } from "@/store/notificationSlice";
 import type { LoginFormValues } from "@/types/auth";
 import { getMyProfile } from "@/services/user.service";
 import { loginSchema } from "@/validations/registerValidation";
@@ -46,6 +48,8 @@ export default function LoginScreen() {
       });
 
       await saveTokens(response.data.accessToken, response.data.refreshToken);
+      queryClient.clear();
+      dispatch(clearNotifications());
       dispatch(login(response.data.userInfoResponse));
 
       await handleAuthLoginSOSSync();
@@ -56,6 +60,7 @@ export default function LoginScreen() {
         const profileRes = await getMyProfile();
         if (profileRes.success && profileRes.data) {
           dispatch(setProfile(profileRes.data));
+          queryClient.setQueryData(userQueryKeys.profile, profileRes.data);
         }
       } catch (profileError) {
         console.warn("Could not fetch full profile on login:", profileError);

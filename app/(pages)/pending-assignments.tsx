@@ -24,14 +24,15 @@ import type { EmergencyLevel, MapPointDetailRes } from "@/types/map";
 import { Ionicons } from "@expo/vector-icons";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { router, useFocusEffect } from "expo-router";
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   Linking,
   Pressable,
   RefreshControl,
+  ScrollView,
   Text,
   View,
 } from "react-native";
@@ -42,6 +43,8 @@ type FilterLevel = EmergencyLevel | "ALL";
 
 export default function PendingAssignmentsScreen() {
   const theme = useAppTheme();
+  const params = useLocalSearchParams<{ requestId?: string }>();
+  const autoOpenedRequestIdRef = useRef<string | null>(null);
   const {
     coords,
     isRealLocation,
@@ -439,7 +442,7 @@ export default function PendingAssignmentsScreen() {
               ? "Yêu cầu đăng nhập"
               : "Chưa có thông tin đội cứu hộ"}
           </Text>
-          <Text className="mt-2 text-center text-xs text-textMuted leading-5 px-4">
+          <Text className="mt-2 text-center text-xs text-text-muted leading-5 px-4">
             {!auth.isAuthenticated
               ? "Danh sách nhiệm vụ nội bộ chỉ dành cho thành viên của đội cứu hộ đã đăng nhập vào hệ thống."
               : "Tài khoản của bạn hiện chưa được phân vào đội cứu hộ nào hoặc chưa kích hoạt vai trò cứu hộ viên để nhận nhiệm vụ phân công."}
@@ -465,73 +468,83 @@ export default function PendingAssignmentsScreen() {
       ) : (
         <>
           {/* 2. Bộ lọc mức độ khẩn cấp */}
-          <View className="mb-3 flex-row space-x-2 gap-2">
-            <Pressable
-              onPress={() => setLevelFilter("ALL")}
-              className={`rounded-full px-3.5 py-1.5 ${levelFilter === "ALL" ? "bg-primary" : "bg-surface "
-                }`}
+          <View className="mb-3">
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 8, paddingRight: 8 }}
             >
-              <Text
-                className={`text-xs font-medium ${levelFilter === "ALL"
-                  ? "text-white font-semibold"
-                  : "text-textMuted"
+              <Pressable
+                onPress={() => setLevelFilter("ALL")}
+                className={`rounded-full px-3.5 py-1.5 ${levelFilter === "ALL" ? "bg-primary" : "bg-surface"
                   }`}
               >
-                Tất cả ({assignments.length})
-              </Text>
-            </Pressable>
+                <Text
+                  numberOfLines={1}
+                  className={`text-xs font-medium ${levelFilter === "ALL"
+                    ? "text-white font-semibold"
+                    : "text-text-muted"
+                    }`}
+                >
+                  Tất cả ({assignments.length})
+                </Text>
+              </Pressable>
 
-            <Pressable
-              onPress={() => setLevelFilter("HIGH")}
-              className={`rounded-full px-3.5 py-1.5 ${levelFilter === "HIGH" ? "bg-danger" : "bg-surface "
-                }`}
-            >
-              <Text
-                className={`text-xs font-medium ${levelFilter === "HIGH"
-                  ? "text-white font-semibold"
-                  : "text-textMuted"
+              <Pressable
+                onPress={() => setLevelFilter("HIGH")}
+                className={`rounded-full px-3.5 py-1.5 ${levelFilter === "HIGH" ? "bg-danger" : "bg-surface"
                   }`}
               >
-                Khẩn cấp cao
-              </Text>
-            </Pressable>
+                <Text
+                  numberOfLines={1}
+                  className={`text-xs font-medium ${levelFilter === "HIGH"
+                    ? "text-white font-semibold"
+                    : "text-text-muted"
+                    }`}
+                >
+                  Khẩn cấp cao
+                </Text>
+              </Pressable>
 
-            <Pressable
-              onPress={() => setLevelFilter("MEDIUM")}
-              className={`rounded-full px-3.5 py-1.5 ${levelFilter === "MEDIUM" ? "bg-warning" : "bg-surface "
-                }`}
-            >
-              <Text
-                className={`text-xs font-medium ${levelFilter === "MEDIUM"
-                  ? "text-white font-semibold"
-                  : "text-textMuted"
+              <Pressable
+                onPress={() => setLevelFilter("MEDIUM")}
+                className={`rounded-full px-3.5 py-1.5 ${levelFilter === "MEDIUM" ? "bg-warning" : "bg-surface"
                   }`}
               >
-                Trung bình
-              </Text>
-            </Pressable>
+                <Text
+                  numberOfLines={1}
+                  className={`text-xs font-medium ${levelFilter === "MEDIUM"
+                    ? "text-white font-semibold"
+                    : "text-text-muted"
+                    }`}
+                >
+                  Trung bình
+                </Text>
+              </Pressable>
 
-            <Pressable
-              onPress={() => setLevelFilter("LOW")}
-              className={`rounded-full px-3.5 py-1.5 ${levelFilter === "LOW" ? "bg-success" : "bg-surface "
-                }`}
-            >
-              <Text
-                className={`text-xs font-medium ${levelFilter === "LOW"
-                  ? "text-white font-semibold"
-                  : "text-textMuted"
+              <Pressable
+                onPress={() => setLevelFilter("LOW")}
+                className={`rounded-full px-3.5 py-1.5 ${levelFilter === "LOW" ? "bg-success" : "bg-surface"
                   }`}
               >
-                Thấp
-              </Text>
-            </Pressable>
+                <Text
+                  numberOfLines={1}
+                  className={`text-xs font-medium ${levelFilter === "LOW"
+                    ? "text-white font-semibold"
+                    : "text-text-muted"
+                    }`}
+                >
+                  Thấp
+                </Text>
+              </Pressable>
+            </ScrollView>
           </View>
 
           {/* 4. Danh sách nhiệm vụ */}
           {isLoading ? (
             <View className="flex-1 items-center justify-center py-10">
               <ActivityIndicator size="large" color={theme.colors.primary} />
-              <Text className="mt-3 text-sm text-textMuted">
+              <Text className="mt-3 text-sm text-text-muted">
                 Đang tải danh sách nhiệm vụ được gán...
               </Text>
             </View>
@@ -574,7 +587,7 @@ export default function PendingAssignmentsScreen() {
                   <Text className="text-base font-bold text-text">
                     Không có nhiệm vụ chờ
                   </Text>
-                  <Text className="mt-1 text-center text-xs text-textMuted leading-4">
+                  <Text className="mt-1 text-center text-xs text-text-muted leading-4">
                     Hiện tại chưa có yêu cầu cứu hộ nào được gán cho đội của bạn
                     hoặc các nhiệm vụ đã được xử lý xong.
                   </Text>

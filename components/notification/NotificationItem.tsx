@@ -1,8 +1,8 @@
 import { useAppTheme } from "@/constants/theme";
 import { formatDateTime } from "@/helper/date";
+import { navigateFromNotification } from "@/helpers/notificationNavigation";
 import type { NotificationItem as NotificationItemType } from "@/types/notification";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 
@@ -87,7 +87,7 @@ export default function NotificationItem({
     onPress,
 }: NotificationItemProps) {
     const theme = useAppTheme();
-    const { id, type, referenceId, content, isRead, createdAt } = notification;
+    const { id, type, content, isRead, createdAt } = notification;
     const typeUpper = (type || "").toUpperCase();
     const config =
         TYPE_CONFIGS[type] ||
@@ -99,43 +99,7 @@ export default function NotificationItem({
             return;
         }
 
-        const refId = referenceId;
-
-        if (typeUpper.includes("SOS") || typeUpper.includes("RESCUE")) {
-            router.push({
-                pathname: "/(pages)/sos-point",
-                params: refId ? { pointId: refId } : undefined,
-            });
-        } else if (typeUpper === "TEAM_INVITED" || typeUpper === "TEAM_JOIN_REQUESTED") {
-            router.push("/(pages)/team-invitations");
-        } else if (typeUpper === "TEAM_INVENTORY_ALLOCATED") {
-            router.push({
-                pathname: "/(pages)/team-inventory",
-                params: refId ? { teamId: refId } : undefined,
-            });
-        } else if (typeUpper.startsWith("TEAM_")) {
-            router.push("/(pages)/rescue-team");
-        } else if (typeUpper.includes("HAZARD")) {
-            router.push({
-                pathname: "/(pages)/hazard-point",
-                params: refId ? { pointId: refId } : undefined,
-            });
-        } else if (typeUpper.includes("SAFE")) {
-            router.push({
-                pathname: "/(pages)/safe-point",
-                params: refId ? { pointId: refId } : undefined,
-            });
-        } else if (typeUpper.includes("WARE")) {
-            router.push({
-                pathname: "/(pages)/warehouse-point",
-                params: refId ? { pointId: refId } : undefined,
-            });
-        } else {
-            router.push({
-                pathname: "/(pages)/sos-point",
-                params: refId ? { pointId: refId } : undefined,
-            });
-        }
+        navigateFromNotification(notification);
     };
 
     return (

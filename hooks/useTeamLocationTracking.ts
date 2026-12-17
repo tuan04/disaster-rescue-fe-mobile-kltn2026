@@ -6,6 +6,15 @@ import type { UpdateTeamLocationRequest } from "@/types/assignment";
 import type { RootState } from "@/store";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSelector } from "react-redux";
+const IDLE_THRESHOLD_MS = 60_000;
+const IDLE_TIME_INTERVAL_MS = 60_000;
+const MIN_SEND_INTERVAL_MS = 5_000;
+
+function getEffectiveInterval(now: number, lastMovedTime: number, baseInterval: number): number {
+  return now - lastMovedTime >= IDLE_THRESHOLD_MS
+    ? Math.max(baseInterval, IDLE_TIME_INTERVAL_MS)
+    : baseInterval;
+}
 
 export interface UseTeamLocationTrackingOptions {
   /** Điều kiện để bật tracking. */
@@ -62,6 +71,7 @@ export function useTeamLocationTracking({
     longitude: number;
   } | null>(null);
   const lastSentTimeRef = useRef<number>(0);
+  const lastMovedTimeRef = useRef<number>(Date.now());
 
   const onSuccessRef = useRef(onSuccess);
   onSuccessRef.current = onSuccess;
@@ -130,10 +140,11 @@ export function useTeamLocationTracking({
     [],
   );
 
-  // 1. Kiểm tra khi tọa độ thay đổi xem đã đủ điều kiện gửi (khoảng cách >= 5m hoặc thời gian >= 10s)
+  // 1. Kiểm tra khi tọa độ thay đổi xem đã đủ điều kiện gửi (khoảng cách >= 5m hoặc quá chu kỳ hiện tại)
   useEffect(() => {
     if (!shouldTrack || !isRealLocation || !coords) {
       setIsTracking((prev) => (prev ? false : prev));
+      lastMovedTimeRef.current = Date.now();
       return;
     }
 
@@ -142,12 +153,13 @@ export function useTeamLocationTracking({
     const now = Date.now();
     const lastCoords = lastSentCoordsRef.current;
     const timeElapsed = now - lastSentTimeRef.current;
-    const MIN_SEND_INTERVAL = 5000; // Giãn cách tối thiểu 5s giữa các lần gửi HTTP khi di chuyển
 
     let shouldSend = false;
+    let isMoving = true;
 
     if (!lastCoords) {
       // Lần đầu tiên có vị trí thật -> gửi ngay lập tức
+      lastMovedTimeRef.current = now;
       shouldSend = true;
     } else {
       const distanceMoved = calculateDistanceMeters(
@@ -157,17 +169,25 @@ export function useTeamLocationTracking({
         coords.longitude,
       );
 
-      // Chỉ gửi khi: (di chuyển >= distanceInterval HOẶC quá timeInterval) VÀ cách lần gửi trước ít nhất 5s
+      isMoving = distanceMoved >= distanceInterval;
+      if (isMoving) {
+        lastMovedTimeRef.current = now;
+      }
+
+      const effectiveInterval = getEffectiveInterval(now, lastMovedTimeRef.current, timeInterval);
+
+      // Chỉ gửi khi: (di chuyển >= distanceInterval HOẶC quá effectiveInterval) VÀ cách lần gửi trước ít nhất 5s
       if (
-        (distanceMoved >= distanceInterval || timeElapsed >= timeInterval) &&
-        timeElapsed >= MIN_SEND_INTERVAL
+        (isMoving || timeElapsed >= effectiveInterval) &&
+        timeElapsed >= MIN_SEND_INTERVAL_MS
       ) {
         shouldSend = true;
       }
     }
 
     if (shouldSend) {
-      sendLocationToServer(coords, speed, latestDataRef.current.heading);
+      const effectiveSpeed = isMoving ? speed : 0;
+      sendLocationToServer(coords, effectiveSpeed, latestDataRef.current.heading);
     }
   }, [
     coords?.latitude,
@@ -180,7 +200,7 @@ export function useTeamLocationTracking({
     sendLocationToServer,
   ]);
 
-  // 2. Timer định kỳ đảm bảo nếu đứng yên 1 chỗ thì vẫn cập nhật vị trí mỗi timeInterval (10s)
+  // 2. Timer định kỳ: giữ heartbeat 10s khi mới dừng và giãn lên 60s khi đứng yên trên 1 phút
   useEffect(() => {
     if (!shouldTrack) return;
 
@@ -198,18 +218,35 @@ export function useTeamLocationTracking({
 
         const now = Date.now();
         const timeElapsed = now - lastSentTimeRef.current;
+        const lastCoords = lastSentCoordsRef.current;
+        const distanceMoved = lastCoords
+          ? calculateDistanceMeters(
+              lastCoords.latitude,
+              lastCoords.longitude,
+              curCoords.latitude,
+              curCoords.longitude,
+            )
+          : distanceInterval;
 
-        if (timeElapsed >= timeInterval) {
-          sendLocationToServer(curCoords, curSpeed, curHeading);
+        const isStationary = Boolean(lastCoords && distanceMoved < distanceInterval);
+        if (!isStationary) {
+          lastMovedTimeRef.current = now;
+        }
+
+        const effectiveInterval = getEffectiveInterval(now, lastMovedTimeRef.current, timeInterval);
+
+        if (timeElapsed >= effectiveInterval) {
+          const effectiveSpeed = isStationary ? 0 : curSpeed;
+          sendLocationToServer(curCoords, effectiveSpeed, curHeading);
         }
       },
-      Math.min(timeInterval, 5000),
+      Math.min(timeInterval, MIN_SEND_INTERVAL_MS),
     );
 
     return () => {
       clearInterval(intervalId);
     };
-  }, [shouldTrack, timeInterval, sendLocationToServer]);
+  }, [shouldTrack, timeInterval, distanceInterval, sendLocationToServer]);
 
   return {
     isTracking,

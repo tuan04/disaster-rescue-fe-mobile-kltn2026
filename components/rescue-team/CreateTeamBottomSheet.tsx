@@ -20,7 +20,7 @@ import {
   BottomSheetModal,
   BottomSheetScrollView,
 } from "@gorhom/bottom-sheet";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -147,12 +147,14 @@ export const CreateTeamBottomSheet = React.memo(
     ({ onDismiss, onSuccess }, ref) => {
       const theme = useAppTheme();
       const insets = useSafeAreaInsets();
+      const snapPoints = useMemo(() => ["85%"], []);
       const { user, isAuthenticated } = useSelector(
         (state: RootState) => state.auth,
       );
 
       const [selectedCampaignId, setSelectedCampaignId] = useState<string>("");
-      const [teamName, setTeamName] = useState<string>("");
+      const teamNameRef = useRef<string>("");
+      const teamNameInputRef = useRef<any>(null);
       const [selectedVehicles, setSelectedVehicles] = useState<string[]>([]);
       const [campaignError, setCampaignError] = useState<string | null>(null);
       const [teamNameError, setTeamNameError] = useState<string | null>(null);
@@ -180,7 +182,7 @@ export const CreateTeamBottomSheet = React.memo(
 
       const handleTeamNameChange = useCallback(
         (text: string) => {
-          setTeamName(text);
+          teamNameRef.current = text;
           if (teamNameError) {
             setTeamNameError(null);
           }
@@ -198,7 +200,8 @@ export const CreateTeamBottomSheet = React.memo(
 
       const resetForm = useCallback(() => {
         setSelectedCampaignId("");
-        setTeamName("");
+        teamNameRef.current = "";
+        teamNameInputRef.current?.clear?.();
         setSelectedVehicles([]);
         setCampaignError(null);
         setTeamNameError(null);
@@ -250,7 +253,7 @@ export const CreateTeamBottomSheet = React.memo(
           hasError = true;
         }
 
-        const trimmedName = teamName.trim();
+        const trimmedName = teamNameRef.current.trim();
         if (!trimmedName) {
           setTeamNameError("Vui lòng nhập tên đội cứu hộ.");
           hasError = true;
@@ -322,15 +325,16 @@ export const CreateTeamBottomSheet = React.memo(
         resetForm,
         selectedCampaignId,
         selectedVehicles,
-        teamName,
         user,
       ]);
 
       return (
         <BottomSheetModal
           ref={ref}
+          index={0}
+          snapPoints={snapPoints}
           topInset={insets.top}
-          enableDynamicSizing={true}
+          enableDynamicSizing={false}
           enablePanDownToClose={!createTeamMutation.isPending}
           enableOverDrag={false}
           keyboardBehavior="interactive"
@@ -425,9 +429,10 @@ export const CreateTeamBottomSheet = React.memo(
               </View>
 
               <BottomSheetInput
+                ref={teamNameInputRef}
                 label="Tên đội cứu hộ"
                 required
-                value={teamName}
+                defaultValue=""
                 onChangeText={handleTeamNameChange}
                 placeholder="VD: Đội phản ứng nhanh Ba Đình"
                 error={teamNameError}

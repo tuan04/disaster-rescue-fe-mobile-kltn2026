@@ -67,7 +67,7 @@ export const LocationSuggestionList: React.FC<LocationSuggestionListProps> = Rea
  {safeTitle}
  </Text>
  <Text
- className="mt-0.5 text-[11px] leading-4 text-textMuted"
+ className="mt-0.5 text-[11px] leading-4 text-text-muted"
  numberOfLines={2}
  >
  {safeSubtitle} 
@@ -81,7 +81,7 @@ export const LocationSuggestionList: React.FC<LocationSuggestionListProps> = Rea
  {suggestions.length > 3 && (
  <View className="flex-row items-center justify-center border-t border-gray-100 bg-gray-50 py-1.5 dark:border-gray-700 dark:bg-gray-800/80">
  <Ionicons name="swap-vertical" size={13} color="#94a3b8" />
- <Text className="ml-1 text-[10px] font-medium text-textMuted">
+ <Text className="ml-1 text-[10px] font-medium text-text-muted">
  Cuộn để xem thêm kết quả
  </Text>
  </View>

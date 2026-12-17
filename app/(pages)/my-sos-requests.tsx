@@ -107,7 +107,7 @@ const SOSRequestCard = React.memo(function SOSRequestCard({ item, onEditPress }:
                         {rescue.label}
                     </Text>
                 </View>
-                <Text className="text-[11px] font-medium text-textMuted">
+                <Text className="text-[11px] font-medium text-text-muted">
                     {formatDateTime(item.created_at)}
                 </Text>
             </View>
@@ -277,7 +277,7 @@ export default function MySOSRequestsScreen() {
                 <Text className="mb-1 text-base font-bold text-text text-center">
                     Chưa có yêu cầu cứu hộ nào
                 </Text>
-                <Text className="mb-6 text-xs text-textMuted text-center leading-4">
+                <Text className="mb-6 text-xs text-text-muted text-center leading-4">
                     Khi bạn gửi yêu cầu cứu trợ khẩn cấp, các ca cứu hộ sẽ được lưu
                     trữ và hiển thị tại đây.
                 </Text>

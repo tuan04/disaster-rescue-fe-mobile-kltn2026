@@ -8,6 +8,7 @@ import {
 } from "@/helpers/secureStore";
 import { store } from "@/store";
 import { logout } from "@/store/authSlice";
+import { clearNotifications } from "@/store/notificationSlice";
 import type { LoginResponse } from "@/types/auth";
 import type { ApiResponse, ErrorResponse } from "@/types/response";
 import axios, {
@@ -72,6 +73,7 @@ const resolvePendingRequests = (newAccessToken: string) => {
 const handleSessionExpired = async () => {
   await clearTokens();
   await clearActiveMission().catch(() => {});
+  store.dispatch(clearNotifications());
   store.dispatch(logout());
   router.replace("/(auth)/login");
 };

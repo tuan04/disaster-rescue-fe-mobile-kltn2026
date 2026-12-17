@@ -42,7 +42,7 @@ export const ReliefSupplySelector: React.FC<ReliefSupplySelectorProps> = React.m
         </Text>
         {selectedSupplies.length > 0 && onClearAll && (
           <Pressable onPress={onClearAll} className="active:opacity-70">
-            <Text className="text-xs font-medium text-textMuted underline">
+            <Text className="text-xs font-medium text-text-muted underline">
               Bỏ chọn tất cả
             </Text>
           </Pressable>
